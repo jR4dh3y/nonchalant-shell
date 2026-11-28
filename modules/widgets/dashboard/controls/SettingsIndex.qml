@@ -64,6 +64,7 @@ QtObject {
             component: "ShellPanel.qml",
             tabs: [
                 { id: "bar", panelSection: "bar", label: "Bar", keywords: "panel taskbar clock player screen 12h 24h time format lyrics LRCLIB track metadata music song" },
+                { id: "agent-usage", panelSection: "agent-usage", label: "Agent Usage", keywords: "bar coding agent usage quota limits codex claude grok agy antigravity cliproxyapi management key" },
                 { id: "sidebar", panelSection: "sidebar", label: "Sidebar", keywords: "assistant ai enable disable width position pinned" },
                 { id: "lockscreen", panelSection: "lockscreen", label: "Lockscreen", keywords: "lock screen password login position lyrics LRCLIB track metadata music song" },
                 { id: "system", panelSection: "system", label: "System", keywords: "about sponsor version" }

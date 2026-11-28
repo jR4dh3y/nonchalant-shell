@@ -6,6 +6,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Widgets
 import qs.config
+import qs.modules.bar.agentusage
 import qs.modules.bar.clock
 import qs.modules.bar.systray
 import qs.modules.bar.audioformat
@@ -26,6 +27,14 @@ Item {
     anchors.fill: parent
     required property ShellScreen screen
     focus: true
+
+    Connections {
+        target: AgentUsage
+        function onEnabledChanged() {
+            if (!AgentUsage.enabled && root.currentMode === "usage")
+                root.collapse();
+        }
+    }
 
     Component.onCompleted: {
         root.containerY = root.shouldBeRevealed ? 0 : -root.islandHeight;
@@ -471,6 +480,9 @@ Item {
             if (root.currentMode === "wallpapers") {
                 return Math.min(540, root.width - 32);
             }
+            if (root.currentMode === "usage") {
+                return Math.min(Styling.fontSize(0) * 34, root.width - 32);
+            }
             return Math.min(420, root.width - 32);
         }
         return Math.min(Math.max(collapsedRow.implicitWidth + collapsedRow.anchors.leftMargin + collapsedRow.anchors.rightMargin, 200), Math.max(200, root.width - 32));
@@ -494,6 +506,9 @@ Item {
             return wifiView.implicitHeight;
         case "bluetooth":
             return bluetoothView.implicitHeight;
+        case "usage":
+            return Math.min((usageLoader.item?.implicitHeight ?? Styling.fontSize(0) * 6)
+                + usageLoader.anchors.margins * 2, root.height - root.islandHeight);
         case "stats":
             return statsView.implicitHeight;
         case "alerts":
@@ -1264,6 +1279,22 @@ Item {
                         height: implicitHeight
 
                         onBackRequested: root.expand("dashboard")
+                    }
+                }
+
+                IslandPage {
+                    active: root.currentMode === "usage"
+
+                    Loader {
+                        id: usageLoader
+                        anchors.fill: parent
+                        anchors.margins: Styling.fontSize(0)
+                        active: parent.visible
+                        sourceComponent: AgentUsagePanel {
+                            opened: root.currentMode === "usage"
+                            screenName: root.screen.name
+                            onCloseRequested: root.collapse()
+                        }
                     }
                 }
 

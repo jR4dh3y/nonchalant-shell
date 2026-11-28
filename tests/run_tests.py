@@ -203,6 +203,7 @@ def main():
         run_unittest_suite("Tier 1: Cider Lyrics", "tests.unit.test_cider_lyrics", collector, args.verbose)
         run_unittest_suite("Tier 1: Media Duration", "tests.unit.test_media_duration", collector, args.verbose)
         run_unittest_suite("Tier 1: Wallpaper Palette", "tests.unit.test_wallpaper_palette", collector, args.verbose)
+        run_unittest_suite("Tier 1: Agent Usage", "tests.unit.test_agent_usage", collector, args.verbose)
 
     if run_all or args.tier2:
         run_unittest_suite("Tier 2: Boundary & Corner Cases", "tests.unit.test_tier2_boundaries", collector, args.verbose)

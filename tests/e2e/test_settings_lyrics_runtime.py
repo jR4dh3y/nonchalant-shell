@@ -31,6 +31,7 @@ ShellRoot {
         ThemePanel { id: compactTheme; width: 1000; visible: false }
         LyricsView { id: lyrics; width: 200; height: 22 }
         CustomColorPicker { id: picker; parent: settings }
+        TextEdit { id: clipboardFixture; visible: false }
         Component { id: verticalDashboard; VerticalDashboard { screenName: "lyrics-test" } }
         Component { id: verticalMediaMenu; VerticalControlMenu { mode: "media" } }
         Component {
@@ -54,6 +55,60 @@ ShellRoot {
                 compare(String(loader.source), settings.pageFor(pageId).component)
                 tryCompare(loader, "status", Loader.Ready, 5000)
                 tryCompare(settings, "loadedPageId", pageId, 5000)
+            }
+
+            function test_agent_usage_proxy_settings() {
+                try {
+                    GlobalStates.openSettings("shell", "agent-usage")
+                    expectPage("shell")
+                    const panel = findChild(settings, "agentUsageSettings")
+                    verify(panel !== null)
+                    tryCompare(panel, "visible", true)
+                    compare(AgentUsage.enabled, false)
+                    AgentUsage.chooseSource("proxy", true)
+                    const url = findChild(panel, "agentUsageProxyUrl")
+                    const key = findChild(panel, "agentUsageManagementKey")
+                    const keyInput = findChild(key, "agentUsageManagementKeyInput")
+                    const save = findChild(panel, "agentUsageSaveProxy")
+                    const clear = findChild(panel, "agentUsageClearProxy")
+                    const scroll = findChild(settings, "shellSettingsScroll")
+                    tryCompare(url, "visible", true)
+                    url.input = "http://127.0.0.1:8317/v0/management/"
+                    key.input = "fixture-\tkey"
+                    compare(keyInput.echoMode, TextInput.Password)
+                    tryCompare(save, "enabled", true)
+                    wait(30)
+                    scroll.contentY = Math.max(0, scroll.contentHeight - scroll.height)
+                    mouseClick(save, save.width / 2, save.height / 2, Qt.LeftButton)
+                    tryCompare(AgentUsage, "proxyError", true, 3000)
+                    compare(key.input, "fixture-\tkey", "A rejected key stays available for correction")
+                    keyInput.forceActiveFocus()
+                    keyInput.clear()
+                    clipboardFixture.text = "  fixture-key\n"
+                    clipboardFixture.selectAll()
+                    clipboardFixture.copy()
+                    keyClick(Qt.Key_V, Qt.ControlModifier)
+                    compare(key.input.trim(), "fixture-key")
+                    verify(keyInput.displayText !== key.input)
+                    tryCompare(save, "enabled", true)
+                    keyClick(Qt.Key_Return)
+                    tryCompare(AgentUsage, "proxyUrl", "http://127.0.0.1:8317", 3000)
+                    compare(AgentUsage.proxyError, false)
+                    compare(key.input, "")
+                    tryCompare(clear, "visible", true)
+                    scroll.contentY = Math.max(0, scroll.contentHeight - scroll.height)
+                    mouseClick(clear, clear.width / 2, clear.height / 2, Qt.LeftButton)
+                    tryCompare(AgentUsage, "proxyUrl", "", 3000)
+                    AgentUsage.chooseSource("proxy", false)
+                    tryCompare(url, "visible", false)
+                } catch (error) {
+                    console.error("AGENT_USAGE_PROXY_SETTINGS_FAILED", error.stack, AgentUsage.proxyMessage)
+                    throw error
+                } finally {
+                    AgentUsage.chooseSource("proxy", false)
+                    settings.go("shell", "bar")
+                }
+                console.log("AGENT_USAGE_PROXY_SETTINGS_PASSED")
             }
 
             function test_bar_position_for_horizontal_styles() {
@@ -378,11 +433,22 @@ class SettingsLyricsRuntimeTests(unittest.TestCase):
             (fixture / "shell.qml").write_text(QML)
             home = fixture / "home"
             home.mkdir()
+            binaries = fixture / "bin"
+            binaries.mkdir()
+            secret_tool = binaries / "secret-tool"
+            secret_tool.write_text("""#!/usr/bin/python3
+import sys
+if sys.argv[1] == 'store':
+    sys.exit(0 if sys.stdin.read() == 'fixture-key' and 'fixture-key' not in sys.argv else 1)
+sys.exit(0 if sys.argv[1] == 'clear' else 1)
+""")
+            secret_tool.chmod(0o755)
             runtime = fixture / "runtime"
             runtime.mkdir(mode=0o700)
             env = {
                 **os.environ,
                 "HOME": str(home),
+                "PATH": str(binaries) + os.pathsep + os.environ["PATH"],
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_STATE_HOME": str(home / ".local/state"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
@@ -400,6 +466,8 @@ class SettingsLyricsRuntimeTests(unittest.TestCase):
             )
             output = result.stdout + result.stderr
             self.assertEqual(result.returncode, 0, output)
+            self.assertIn("AGENT_USAGE_PROXY_SETTINGS_PASSED", output, output)
+            self.assertNotIn("fixture-key", output)
             self.assertIn("SETTINGS_LYRICS_RUNTIME_PASSED", output, output)
             self.assertIn("SETTINGS_LAYOUT_RUNTIME_PASSED", output, output)
             self.assertIn("SETTINGS_SEARCH_ORDER_PASSED", output, output)

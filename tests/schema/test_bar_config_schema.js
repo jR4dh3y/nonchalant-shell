@@ -91,6 +91,23 @@ test("Deck style survives validation and a full config round trip at either edge
     }
 });
 
+test("Agent Usage defaults to off and its provider preferences survive validation", () => {
+    const defaults = validator.validate({}, barDefaults.data);
+    assert.strictEqual(defaults.agentUsage.enabled, false);
+    const configured = validator.validate({agentUsage: {
+        enabled: true,
+        providers: ["grok", "proxy"],
+        preferred: "grok",
+        proxyUrl: "https://proxy.example",
+        managementKey: "fixture-key"
+    }}, barDefaults.data);
+    assert.strictEqual(configured.agentUsage.enabled, true);
+    assert.strictEqual(configured.agentUsage.preferred, "grok");
+    assert.strictEqual(configured.agentUsage.providers.join(","), "grok,proxy");
+    assert.strictEqual(configured.agentUsage.proxyUrl, "https://proxy.example");
+    assert(!Object.hasOwn(configured.agentUsage, "managementKey"));
+});
+
 test("F1-VALIDATOR-3: Validator rejects invalid style strings and falls back to default", () => {
     const invalidValues = ["dock", "floating", "dynamic-island", "topbar", "", "ISLAND", "Default"];
     for (const val of invalidValues) {

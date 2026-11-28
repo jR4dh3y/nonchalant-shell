@@ -102,7 +102,7 @@ and toggles it closed when invoked again. This can be bound from Niri with:
 Mod+Shift+W hotkey-overlay-title="Open Wallpapers" { spawn "nonchalant" "run" "wallpapers"; }
 ```
 
-### Settings and lyrics
+### Settings
 
 Pin the Island or Pills bar from Shell settings, or bind
 `qs ipc call nonchalant run bar-pin` to toggle pinning. Pinning keeps the bar
@@ -112,6 +112,33 @@ visible and reserves window space. The bar itself has no pin button.
 move between sections with back and forward history, and adjust colors with the
 built-in color picker. Existing Network, Bluetooth, Mixer, AI, theme, and system
 controls use the same configuration store.
+
+### Agent Usage
+
+Open **Settings → Shell → Agent Usage** to enable the bar widget and choose
+providers. Click the gauge icon for quota meters. The filled portion shows
+remaining quota. Each account has a row with its 5-hour window on the left
+and its 7-day window on the right. Hover for account details and exact reset
+times. Right-click a meter to pin or unpin its provider. Automatic selection
+shows the enabled provider closest to its limit.
+
+Automatic checks use a five-minute cache. Opening the popup again within that
+window shows the saved snapshot. The refresh button requests fresh readings.
+
+- **Codex**, **Grok Build**, and **Antigravity** use the installed `codex`,
+  `grok`, and `agy` CLIs. Codex subscription limits require a ChatGPT login.
+- **Claude Code** uses its status-line quota data. Copy the command from
+  settings into `statusLine.command` in Claude Code and set
+  `statusLine.type` to `command`. If you already have a
+  status line, pipe a copy of the same input JSON to the capture command.
+  Claude's panel updates after a session emits quota data.
+- **CLIProxyAPI** accepts the proxy base URL and management key. The key is
+  saved in the desktop keyring through `secret-tool` (libsecret and a
+  running Secret Service). The widget shows observed Codex and Claude limits
+  and request totals when the proxy has them. Remote URLs use HTTPS. Localhost
+  also accepts HTTP.
+
+### Lyrics
 
 Lyrics follow the selected MPRIS player. Timed lines follow playback and can be
 clicked to seek; plain lyrics scroll manually. Shell settings provide separate

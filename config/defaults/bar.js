@@ -7,6 +7,12 @@ var data = {
     "enableFirefoxPlayer": false,
     "lyricsEnabled": true,
     "use12hFormat": false,
-    "pinned": false
+    "pinned": false,
+    "agentUsage": {
+        "enabled": false,
+        "providers": ["codex"],
+        "preferred": "",
+        "proxyUrl": ""
+    }
 }
 

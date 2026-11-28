@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.config
+import qs.modules.bar.agentusage
 import qs.modules.components
 import qs.modules.globals
 import qs.modules.services
@@ -35,8 +36,9 @@ FocusScope {
     readonly property bool compactRail: dashWidth < em * 40
     readonly property real railWidth: compactRail ? em * 3.4 : em * 10.5
     readonly property real pageWidth: dashWidth - gap * 3 - railWidth
-    readonly property real preferredWidth: dash ? em * 52 : em * (mode === "battery" ? 22 : 21)
+    readonly property real preferredWidth: dash ? em * 52 : em * (mode === "usage" ? 33 : (mode === "battery" ? 22 : 21))
     readonly property real preferredHeight: dash ? em * 31
+        : mode === "usage" ? ((pageLoader.item as AgentUsagePanel)?.implicitHeight ?? em * 6) + gap * 2
         : mode === "battery" ? em * (10.5 + (PowerProfile.availableProfiles.length > 0 ? 3.4 + PowerProfile.availableProfiles.length * 2.5 : 0))
         : em * (19 + (!Battery.available && PowerProfile.availableProfiles.length > 0 ? 3.4 + PowerProfile.availableProfiles.length * 2.5 : 0))
 
@@ -56,6 +58,14 @@ FocusScope {
     function pageIcon(page: string): string {
         return ({ controls: Icons.faders, connections: Icons.wifiHigh, today: Icons.clock, alerts: Icons.bell, tray: Icons.dotsThree, wallpapers: Icons.wallpapers, stats: Icons.cpu })[page] ?? Icons.faders;
     }
+    Connections {
+        target: AgentUsage
+        function onEnabledChanged() {
+            if (!AgentUsage.enabled && root.mode === "usage" && root.isOpen)
+                root.close();
+        }
+    }
+
     function open(page: string): void {
         if (!root.bar.reveal) return;
         if (root.isOpen && root.mode !== page) root.leavePage();
@@ -270,6 +280,7 @@ FocusScope {
                         case "wallpapers": return wallpapers;
                         case "battery": return battery;
                         case "power": return power;
+                        case "usage": return usage;
                         default: return controls;
                         }
                     }
@@ -294,4 +305,12 @@ FocusScope {
     Component { id: resources; DeckResources {} }
     Component { id: battery; DeckBattery { onPowerRequested: root.bar.openControlMenu("power") } }
     Component { id: power; DeckPower { onActionRequested: action => root.executePower(action) } }
+    Component {
+        id: usage
+        AgentUsagePanel {
+            opened: root.isOpen
+            screenName: root.screen.name
+            onCloseRequested: root.close()
+        }
+    }
 }

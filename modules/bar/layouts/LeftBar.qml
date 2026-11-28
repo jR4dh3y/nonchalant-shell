@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import Quickshell
 import qs.config
+import qs.modules.bar.agentusage
 import qs.modules.bar.clock
 import qs.modules.bar.workspaces
 import qs.modules.bar.systray
@@ -486,6 +487,32 @@ Item {
                     anchors.rightMargin: -root.contentPadding
                     anchors.bottomMargin: -root.contentPadding
                     spacing: root.contentPadding
+
+                    DockIconButton {
+                        id: usageButton
+                        objectName: "agentUsageButton"
+                        detached: true
+                        visible: AgentUsage.enabled
+                        enabled: root.reveal && !root.powerActive
+                        opacity: 1 - root.powerFold
+                        Layout.preferredHeight: implicitHeight * (1 - root.powerFold)
+                        Layout.bottomMargin: -bottomControls.spacing * root.powerFold
+                        iconText: Icons.gauge
+                        tooltipText: AgentUsage.description
+                        readonly property bool popupOpen: usagePopup.popupOpen
+                        selected: popupOpen
+                        activeFocusOnTab: true
+                        onClicked: usagePopup.toggle()
+                        Keys.onSpacePressed: usagePopup.toggle()
+                        Keys.onReturnPressed: usagePopup.toggle()
+                        Accessible.onPressAction: usagePopup.toggle()
+
+                        AgentUsagePopupLoader {
+                            id: usagePopup
+                            anchorItem: usageButton
+                            edgeItem: root.barHitbox
+                        }
+                    }
 
                     DockIconButton {
                         id: trayButton

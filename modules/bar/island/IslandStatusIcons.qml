@@ -6,6 +6,7 @@ import qs.modules.services
 import qs.modules.theme
 import qs.modules.components
 import qs.config
+import qs.modules.bar.agentusage
 
 RowLayout {
     id: root
@@ -65,6 +66,13 @@ RowLayout {
         if (step > 0 && mic.muted)
             mic.muted = false;
         Audio.setMicVolume(steppedLevel(mic.volume, step));
+    }
+
+    AgentUsageButton {
+        enabled: root.canInteract
+        controlSize: Styling.fontSize(0) * 1.8
+        Layout.alignment: Qt.AlignVCenter
+        onClicked: root.bar.expand("usage")
     }
 
     // ═══════════════════════════════════════════════════════════════

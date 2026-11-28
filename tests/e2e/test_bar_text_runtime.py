@@ -16,6 +16,7 @@ import QtTest
 import Quickshell
 import Quickshell.Io
 import qs.config
+import qs.modules.bar.agentusage
 import qs.modules.bar.layouts
 import qs.modules.bar.workspaces
 import qs.modules.services
@@ -64,6 +65,9 @@ ShellRoot {
         implicitHeight: 900
         Item { id: screenHost; property ShellScreen screen: Quickshell.screens[0] }
         Loader { id: bar; anchors.fill: parent }
+        Component { id: defaultBar; DefaultBar { screen: Quickshell.screens[0] } }
+        Component { id: narrowUsage; AgentUsagePanel { screenName: Quickshell.screens[0].name; opened: true } }
+        SignalSpy { id: usageRequests; target: AgentUsage.sources[0].process; signalName: "started" }
         Component { id: left; LeftBar { screen: Quickshell.screens[0] } }
         Component { id: taskbar; NonchalantTaskbar { bar: screenHost } }
         Component { id: island; IslandBar { screen: Quickshell.screens[0] } }
@@ -81,6 +85,104 @@ ShellRoot {
         TestCase {
             name: "BarContextText"
             when: Config.initialLoadComplete
+
+            function test_agent_usage_all_bar_layouts() {
+                const previousStyle = Config.bar.style
+                const previousPin = Config.bar.pinned
+                const previousPosition = Config.bar.position
+                try {
+                    compare(AgentUsage.enabled, false)
+                    Config.bar.pinned = true
+                    Config.bar.agentUsage.enabled = true
+                    tryCompare(AgentUsage, "badgeText", "58%", 5000)
+                    const requestCount = usageRequests.count
+                    const source = AgentUsage.sources[0]
+                    verify(source.refreshAfter > Date.now() + 250000)
+                    // Opening a new popup after the previous 30-second cooldown still uses the cache.
+                    source.refreshAfter -= 31000
+                    const narrowPanel = createTemporaryObject(narrowUsage, bar.parent, {width: 285, height: 400})
+                    const narrowGrid = findChild(narrowPanel, "agentUsageMeterGrid")
+                    verify(narrowGrid !== null)
+                    tryCompare(narrowGrid, "columns", 1)
+                    const narrowMeter = findChild(narrowPanel, "agentUsageMeter")
+                    verify(narrowMeter !== null)
+                    waitForRendering(narrowMeter)
+                    mouseClick(narrowMeter, narrowMeter.width / 2, narrowMeter.height / 2, Qt.RightButton)
+                    tryCompare(AgentUsage, "preferred", "codex")
+                    narrowMeter.forceActiveFocus()
+                    keyClick(Qt.Key_Space)
+                    tryCompare(AgentUsage, "preferred", "")
+                    narrowPanel.visible = false
+                    for (const [style, component, position] of [
+                        ["default", defaultBar, "top"], ["default", defaultBar, "bottom"],
+                        ["island", island, "top"], ["pills", pills, "top"], ["left", left, "top"]
+                    ]) {
+                        Config.bar.style = style
+                        Config.bar.position = position
+                        bar.sourceComponent = component
+                        tryVerify(() => bar.item !== null)
+                        const button = findChild(bar.item, "agentUsageButton")
+                        verify(button !== null, style)
+                        waitForRendering(button)
+                        if (style === "island" || style === "pills")
+                            tryVerify(() => bar.item.revealProgress >= 0.99, 3000, style)
+                        tryVerify(() => button.visible && button.enabled && button.width > 0
+                            && button.mapToItem(bar.parent, button.width / 2, button.height / 2).y >= 0, 3000, style)
+                        mouseClick(button, button.width / 2, button.height / 2, Qt.LeftButton)
+                        if (style === "default" || style === "left")
+                            tryCompare(button, "popupOpen", true, 1000, style)
+                        else
+                            tryCompare(bar.item, "currentMode", "usage")
+                        tryVerify(() => findChild(bar.item, "agentUsagePanel")?.opened ?? false, 1000, style)
+                        const usagePanel = findChild(bar.item, "agentUsagePanel")
+                        tryVerify(() => findChild(usagePanel, "agentUsageMeter") !== null, 3000, style)
+                        const grid = findChild(usagePanel, "agentUsageMeterGrid")
+                        verify(grid !== null, style)
+                        tryCompare(grid, "columns", 2, 1000, style)
+                        const meter = findChild(grid, "agentUsageMeter")
+                        verify(meter !== null && meter.percent !== "" && meter.countdown !== "", style)
+                        const pair = grid.children.filter(slot => slot.item?.objectName === "agentUsageMeter")
+                        compare(pair.length, 2, style)
+                        compare(pair[0].item.name, pair[1].item.name, style)
+                        compare(pair[0].item.windowLabel, "5 hours", style)
+                        compare(pair[1].item.windowLabel, "7 days", style)
+                        compare(pair[0].item.logo, "openai", style)
+                        tryVerify(() => pair[0].x < pair[1].x && pair[0].y === pair[1].y, 1000, style)
+                        if (style === "default" && position === "top") {
+                            const accountRows = grid.parent.children.filter(row => row.objectName === "agentUsageMeterGrid")
+                            compare(accountRows.length, 3)
+                            const weekly = accountRows[2].children.filter(slot => slot.item?.objectName === "agentUsageMeter")
+                            compare(weekly.length, 1)
+                            compare(weekly[0].item.windowLabel, "7 days")
+                            tryVerify(() => Math.abs(weekly[0].width - accountRows[2].width) <= 1)
+                            tryVerify(() => Math.abs(accountRows[2].width - usagePanel.width) <= 1,
+                                1000, "Meters use both edges of the content area")
+                        }
+                        if (style === "left") {
+                            Config.bar.agentUsage.enabled = false
+                            tryCompare(button, "visible", false, 1000, style)
+                        } else {
+                            usagePanel.closeRequested()
+                        }
+                        if (style === "default" || style === "left") {
+                            tryCompare(button, "popupOpen", false, 1000, style)
+                            const popup = findChild(button, "agentUsagePopup")
+                            tryCompare(popup, "visible", false, 1500, style)
+                        } else {
+                            tryCompare(bar.item, "currentMode", "collapsed")
+                        }
+                        bar.sourceComponent = undefined
+                    }
+                    compare(usageRequests.count, requestCount, "Opening the popup reuses the snapshot")
+                } finally {
+                    bar.sourceComponent = undefined
+                    Config.bar.agentUsage.enabled = false
+                    Config.bar.style = previousStyle
+                    Config.bar.pinned = previousPin
+                    Config.bar.position = previousPosition
+                }
+                console.log("BAR_AGENT_USAGE_LAYOUTS_PASSED")
+            }
 
             function findLabel(item) {
                 if (String(item).startsWith("FluidTextProgress")) return item
@@ -1090,6 +1192,26 @@ class BarTextRuntimeTests(unittest.TestCase):
                 stub = binaries / command
                 stub.write_text("#!/bin/sh\nexit 0\n")
                 stub.chmod(0o755)
+            codex = binaries / "codex"
+            codex.write_text("""#!/usr/bin/python3
+import json
+import sys
+import time
+for line in sys.stdin:
+    request = json.loads(line)
+    if request["method"] == "initialize":
+        print('{"id":1,"result":{}}', flush=True)
+    if request["method"] == "account/rateLimits/read":
+        now = int(time.time())
+        accounts = {
+            name: {"primary": {"usedPercent": used, "windowDurationMins": 300, "resetsAt": now + 7440},
+                   "secondary": {"usedPercent": 10, "windowDurationMins": 10080, "resetsAt": now + 518400}}
+            for name, used in (("Codex 1", 42), ("Codex 2", 7), ("Codex 3", 12))
+        }
+        del accounts["Codex 3"]["primary"]
+        print(json.dumps({"id": 2, "result": {"rateLimitsByLimitId": accounts}}), flush=True)
+""")
+            codex.chmod(0o755)
             profile_state = fixture / "power-profile.json"
             profile_state.write_text(json.dumps({"current": "performance", "lastRead": "", "writes": []}))
             profiles = binaries / "powerprofilesctl"
@@ -1168,6 +1290,7 @@ else:
             self.assertEqual(result.returncode, 0, output)
             self.assertIn("BAR_CONTEXT_TEXT_RUNTIME_FINISHED", output, output)
             self.assertIn("BAR_PIN_IPC_PASSED", output, output)
+            self.assertIn("BAR_AGENT_USAGE_LAYOUTS_PASSED", output, output)
             self.assertIn("BAR_DEVICE_STATUS_PASSED", output, output)
             self.assertIn("BAR_DROPLETS_AUDIO_PASSED", output, output)
             self.assertIn("BAR_DASHBOARD_RETURN_PASSED", output, output)

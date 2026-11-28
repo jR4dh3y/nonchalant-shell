@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.config
+import qs.modules.bar.agentusage
 import qs.modules.bar.clock
 import qs.modules.bar.systray
 import qs.modules.bar.workspaces
@@ -140,6 +141,14 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         height: 36
                         spacing: 4
+
+                        AgentUsageButton {
+                            standalone: true
+                            filled: true
+                            enabled: root.reveal
+                            controlSize: parent.height
+                            edgeItem: bar
+                        }
 
                         AudioFormatBadge {
                             enableShadow: root.shadowsEnabled

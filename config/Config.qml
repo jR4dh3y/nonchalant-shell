@@ -545,6 +545,12 @@ Singleton {
             property bool lyricsEnabled: true
             property bool use12hFormat: false
             property bool pinned: false
+            property JsonObject agentUsage: JsonObject {
+                property bool enabled: false
+                property list<string> providers: ["codex"]
+                property string preferred: ""
+                property string proxyUrl: ""
+            }
         }
     }
 
