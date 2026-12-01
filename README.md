@@ -190,6 +190,18 @@ This repairs duration reporting in the shell. It does not patch Firefox's
 separate upstream bug where Position can become zero after seeking.
 
 
+## Install
+
+On Arch Linux, install the [AUR package](https://aur.archlinux.org/packages/nonchalant-shell)
+with an AUR helper and start the shell with `nonchalant`:
+
+```bash
+yay -S nonchalant-shell
+```
+
+Updates arrive through your normal system upgrade. Releases are listed on the
+[releases page](https://github.com/jR4dh3y/nonchalant-shell/releases).
+
 ## Run the development tree
 
 Install Quickshell 0.3.2 and the runtime tools needed by the shell. Install fonts once,
