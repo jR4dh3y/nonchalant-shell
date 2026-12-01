@@ -29,7 +29,7 @@ optdepends=(
     'zenity: file pickers in settings'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('00effc80a3f418ea9bceaf13800ffbe9f0bbb079a2740c0e3bc14149da1cd6b2')
 
 package() {
     cd "$pkgname-$pkgver"
