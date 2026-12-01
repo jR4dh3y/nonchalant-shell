@@ -161,11 +161,17 @@ def exercise(fixture):
         shutil.copytree(ROOT / "scripts", fixture / "source/scripts")
         generator = fixture / "source/scripts/generate_wallpaper_colors.sh"
         hold_extraction = fixture / "hold-extraction"
+        fail_extraction = fixture / "fail-extraction"
         session.env["NONCHALANT_TEST_HOLD_EXTRACTION"] = str(hold_extraction)
+        session.env["NONCHALANT_TEST_FAIL_EXTRACTION"] = str(fail_extraction)
         generator.write_text(generator.read_text().replace("set -euo pipefail", """set -euo pipefail
 gate=$NONCHALANT_TEST_HOLD_EXTRACTION
 if [[ -f $gate && ${1##*/} == "$(cat "$gate")" ]]; then
     while [[ -f $gate ]]; do sleep 0.025; done
+fi
+fail=$NONCHALANT_TEST_FAIL_EXTRACTION
+if [[ -f $fail && ${1##*/} == "$(cat "$fail")" ]]; then
+    exit 1
 fi""", 1))
         for name in ("config", "assets", "version"):
             (fixture / "source" / name).symlink_to(ROOT / name, target_is_directory=(ROOT / name).is_dir())
@@ -379,6 +385,29 @@ fi""", 1))
         ipc("set", paths["bad"], right)
         expect({left: colors["global"], right: repaired})
         ipc("set", paths["right"], right)
+        expect({left: colors["global"], right: colors["right"]})
+
+        # A failed palette keeps its request. Applying the same wallpaper
+        # again is the retry, for both an override and the global wallpaper.
+        fail_extraction.write_text("next.png")
+        ipc("set", paths["next"], right)
+        session.wait("override shown with fallback colors", lambda:
+            state()[1][right]["displayedWallpaper"] == paths["next"])
+        expect({left: colors["global"], right: colors["global"]})
+        fail_extraction.unlink()
+        ipc("set", paths["next"], right)
+        expect({left: colors["global"], right: colors["next"]})
+        ipc("set", paths["right"], right)
+        expect({left: colors["global"], right: colors["right"]})
+        fail_extraction.write_text("last.png")
+        ipc("set", paths["last"], "")
+        session.wait("global wallpaper shown with previous colors", lambda:
+            state()[1][left]["displayedWallpaper"] == paths["last"])
+        expect({left: colors["global"], right: colors["right"]})
+        fail_extraction.unlink()
+        ipc("set", paths["last"], "")
+        expect({left: colors["last"], right: colors["right"]}, colors["last"])
+        ipc("set", paths["global"], "")
         expect({left: colors["global"], right: colors["right"]})
 
         preset_source = json.loads((ROOT / "assets/colors/Catppuccin/dark.json").read_text())["sourceColor"].lower()

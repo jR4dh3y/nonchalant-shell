@@ -147,10 +147,15 @@ Scope {
         if (!wallpaperPaths.includes(path))
             return;
         queueFrame(path);
+        // Reapplying the same path leaves the color request unchanged, so a
+        // failed palette must be retried explicitly.
         if (targetScreen) {
             requestedOverrides = Object.assign({}, requestedOverrides, { [targetScreen]: path });
+            wallpaperOutputs.find(output => output.currentScreenName === targetScreen)?.retryFailedColors();
         } else {
             requestedGlobalWallpaper = path;
+            if (globalColors.failed)
+                globalColors.refresh();
         }
     }
 

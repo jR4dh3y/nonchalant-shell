@@ -333,7 +333,7 @@ ShellRoot {
                 compare(CompositorService.backend.lastAction, "workspace:ws2")
                 const workspace = item("deckWorkspace-ws1")
                 const empty = item("deckWorkspace-ws2")
-                compare(workspace.label, "")
+                compare(workspace.label, workspace.displayName)
                 compare(workspace.background.variant, "primary")
                 compare(empty.ink, workspace.shellPalette.overSurfaceVariant)
                 workspace.workspace.active = false

@@ -223,6 +223,7 @@ def main():
         run_unittest_suite("Tier 4: Lyrics Layout Runtime", "tests.e2e.test_lyrics_layout_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: App Search Runtime", "tests.e2e.test_appsearch_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: Button Hover Runtime", "tests.e2e.test_button_hover_runtime", collector, args.verbose)
+        run_unittest_suite("Tier 4: Side Pane Monitor Runtime", "tests.e2e.test_side_pane_monitor_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: Pills Runtime", "tests.e2e.test_pills_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: Deck Runtime", "tests.e2e.test_deck_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: Tooltip Lifecycle Runtime", "tests.e2e.test_tooltip_runtime", collector, args.verbose)
