@@ -28,6 +28,17 @@ FocusScope {
         settings.preferred = AgentUsage.preferred === key ? "" : key;
     }
 
+    // Tab moves focus without scrolling; keep the focused meter in view.
+    function ensureVisible(item: Item): void {
+        const top = item.mapToItem(providerList, 0, 0).y;
+        const bottom = top + item.height;
+        const maxY = Math.max(0, scroll.contentHeight - scroll.height);
+        if (top < scroll.contentY)
+            scroll.contentY = Math.max(0, top);
+        else if (bottom > scroll.contentY + scroll.height)
+            scroll.contentY = Math.min(maxY, bottom - scroll.height);
+    }
+
     function openSettings(): void {
         root.closeRequested();
         if (!GlobalStates.settingsWindowVisible)
@@ -49,6 +60,7 @@ FocusScope {
 
         Flickable {
             id: scroll
+            objectName: "agentUsageScroll"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentHeight: providerList.implicitHeight
@@ -140,6 +152,7 @@ FocusScope {
                                             pinned: AgentUsage.preferred === provider.modelData.key
                                             pinnable: provider.modelData.key !== "proxy" || provider.modelData.used >= 0
                                             onPinToggleRequested: root.togglePin(provider.modelData.key)
+                                            onActiveFocusChanged: if (activeFocus) root.ensureVisible(this)
                                         }
                                     }
                                 }

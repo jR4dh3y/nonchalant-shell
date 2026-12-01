@@ -128,6 +128,71 @@ class AgentUsageTests(unittest.TestCase):
             self.assertEqual(json.loads(reply)["rows"], [{"label": "5 hours", "used": 0, "reset": 0}])
             self.assertEqual((Path(directory) / "nonchalant" / "claude-usage.json").stat().st_mode & 0o777, 0o600)
 
+    def fake_cli(self, name, script):
+        """Install a stand-in CLI on the helper's PATH only."""
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        command = Path(directory.name) / name
+        command.write_text(f"#!{sys.executable}\n" + script)
+        command.chmod(0o700)
+        path = directory.name + os.pathsep + agent_usage.CLI_ENV.get("PATH", "")
+        patcher = patch.dict(agent_usage.CLI_ENV, {"PATH": path})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def grok_billing(self, billing):
+        self.fake_cli("grok", f"""import json, sys
+billing = {json.dumps(billing)!r}
+for line in sys.stdin:
+    message = json.loads(line)
+    if message.get("method") == "initialize":
+        result = {{"protocolVersion": 1}}
+    elif message.get("method") == "_x.ai/billing":
+        result = json.loads(billing)
+    else:
+        continue
+    print(json.dumps({{"jsonrpc": "2.0", "id": message["id"], "result": result}}), flush=True)
+""")
+        return agent_usage.grok()
+
+    def test_grok_reads_weekly_and_monthly_credit_periods(self):
+        weekly = self.grok_billing({"config": {
+            "creditUsagePercent": 37.5,
+            "currentPeriod": {"type": "USAGE_PERIOD_TYPE_WEEKLY", "end": "2026-12-07T00:00:00Z"},
+        }})
+        self.assertEqual(weekly["rows"], [{"label": "Weekly credits", "used": 37.5, "reset": 1796601600.0}])
+        monthly = self.grok_billing({
+            "config": {"currentPeriod": {"type": "USAGE_PERIOD_TYPE_MONTHLY"}},
+            "monthlyLimit": {"val": 200},
+            "usage": {"totalUsed": {"val": 50}},
+            "billingCycle": {"billingPeriodEnd": "1798761600"},
+        })
+        self.assertEqual(monthly["rows"], [{"label": "Monthly credits", "used": 25.0, "reset": 1798761600.0}])
+        with self.assertRaises(agent_usage.Unavailable):
+            self.grok_billing({"config": {}})
+
+    def test_antigravity_reads_grouped_quota_windows_and_resets(self):
+        reply = {"command": {"name": "usage", "data": {"groups": [
+            {"name": "Gemini Pro", "buckets": [
+                {"window": "5h", "remaining_fraction": 0.75, "reset_time": "2026-12-01T10:00:00Z"},
+                {"window": "weekly", "remaining_fraction": 0.1, "reset_time": 1796601600000},
+            ]},
+            {"name": "Claude", "buckets": [
+                {"name": "Daily", "remaining_fraction": 1},
+                {"window": "5h"},
+            ]},
+        ]}}}
+        self.fake_cli("agy", f"import sys\nsys.stdout.write({json.dumps(reply)!r})\n")
+        rows = agent_usage.antigravity()["rows"]
+        self.assertEqual(rows, [
+            {"label": "5 hours", "used": 25.0, "reset": 1796119200.0, "group": "Gemini Pro"},
+            {"label": "7 days", "used": 90.0, "reset": 1796601600.0, "group": "Gemini Pro"},
+            {"label": "Daily", "used": 0, "reset": 0, "group": "Claude"},
+        ])
+        self.fake_cli("agy", "import sys\nsys.exit(1)\n")
+        with self.assertRaises(agent_usage.Unavailable):
+            agent_usage.antigravity()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -112,6 +112,22 @@ ShellRoot {
                     narrowMeter.forceActiveFocus()
                     keyClick(Qt.Key_Space)
                     tryCompare(AgentUsage, "preferred", "")
+                    // Tab focus scrolls a clipped meter into view, then back.
+                    narrowPanel.height = 160
+                    const narrowScroll = findChild(narrowPanel, "agentUsageScroll")
+                    tryVerify(() => narrowScroll.contentHeight > narrowScroll.height)
+                    const narrowMeters = []
+                    for (const row of narrowGrid.parent.children.filter(child => child.objectName === "agentUsageMeterGrid"))
+                        for (const slot of row.children)
+                            if (slot.item?.objectName === "agentUsageMeter")
+                                narrowMeters.push(slot.item)
+                    const lastMeter = narrowMeters[narrowMeters.length - 1]
+                    compare(narrowScroll.contentY, 0)
+                    lastMeter.forceActiveFocus()
+                    const lastBottom = lastMeter.mapToItem(narrowScroll, 0, lastMeter.height).y
+                    verify(narrowScroll.contentY > 0 && lastBottom <= narrowScroll.height + 1, "focused meter scrolled into view")
+                    narrowMeters[0].forceActiveFocus()
+                    compare(narrowScroll.contentY, 0)
                     narrowPanel.visible = false
                     for (const [style, component, position] of [
                         ["default", defaultBar, "top"], ["default", defaultBar, "bottom"],
@@ -129,9 +145,11 @@ ShellRoot {
                         tryVerify(() => button.visible && button.enabled && button.width > 0
                             && button.mapToItem(bar.parent, button.width / 2, button.height / 2).y >= 0, 3000, style)
                         mouseClick(button, button.width / 2, button.height / 2, Qt.LeftButton)
-                        if (style === "default" || style === "left")
+                        if (style === "default" || style === "left") {
                             tryCompare(button, "popupOpen", true, 1000, style)
-                        else
+                            // BarContent hands keyboard focus to the panel only while this is set.
+                            compare(bar.item.popupInputActive, true, style)
+                        } else
                             tryCompare(bar.item, "currentMode", "usage")
                         tryVerify(() => findChild(bar.item, "agentUsagePanel")?.opened ?? false, 1000, style)
                         const usagePanel = findChild(bar.item, "agentUsagePanel")
@@ -166,6 +184,7 @@ ShellRoot {
                         }
                         if (style === "default" || style === "left") {
                             tryCompare(button, "popupOpen", false, 1000, style)
+                            compare(bar.item.popupInputActive, false, style)
                             const popup = findChild(button, "agentUsagePopup")
                             tryCompare(popup, "visible", false, 1500, style)
                         } else {

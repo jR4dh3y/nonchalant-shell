@@ -104,6 +104,7 @@ Item {
     readonly property alias timerInputActive: clock.timeToolsOpen
     readonly property alias dashboardInputActive: clock.menuOpen
     readonly property alias trayInputActive: trayPopup.isOpen
+    readonly property alias popupInputActive: usagePopup.popupOpen
     readonly property alias dashboardHitbox: clock.dashboardHitbox
     readonly property bool islandActive: false
 

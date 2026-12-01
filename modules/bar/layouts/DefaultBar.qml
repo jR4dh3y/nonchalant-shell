@@ -34,6 +34,7 @@ Item {
     property alias barHitbox: hitbox
     readonly property alias timerInputActive: clock.timeToolsOpen
     readonly property alias dashboardInputActive: clock.menuOpen
+    readonly property alias popupInputActive: usageButton.popupOpen
     readonly property alias dashboardHitbox: clock.dashboardHitbox
 
     Item {
@@ -143,6 +144,7 @@ Item {
                         spacing: 4
 
                         AgentUsageButton {
+                            id: usageButton
                             standalone: true
                             filled: true
                             enabled: root.reveal

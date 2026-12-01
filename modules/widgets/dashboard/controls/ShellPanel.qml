@@ -719,7 +719,11 @@ Item {
                         ToggleRow {
                             label: "Show Agent Usage in the bar"
                             checked: AgentUsage.enabled
-                            onToggled: value => Config.bar.agentUsage.enabled = value
+                            onToggled: value => {
+                                const settings = Config.bar?.agentUsage;
+                                if (settings)
+                                    settings.enabled = value;
+                            }
                         }
 
                         Separator { Layout.topMargin: Styling.fontSize(0) / 4 }
