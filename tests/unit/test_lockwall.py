@@ -40,3 +40,18 @@ class LockwallTests(unittest.TestCase):
             generate(sources[0])
             self.assertEqual(frame_b.read_bytes(), other)
             self.assertEqual(frame_a.read_bytes(), original)
+
+    def test_frame_name_hashes_the_configured_path_spelling(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / "walls").mkdir()
+            Image.new("RGB", (16, 16), "green").save(home / "walls" / "still.gif")
+            # QML's framePath() hashes this string as written, without normalising it.
+            source = f"{home}/./walls//still.gif"
+            cache = home / "cache"
+            result = subprocess.run(["python3", str(ROOT / "scripts/lockwall.py"), source, str(cache)],
+                                    capture_output=True, text=True, timeout=40)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            expected = hashlib.md5(source.encode(), usedforsecurity=False).hexdigest() + ".jpg"
+            self.assertEqual([path.name for path in (cache / "lockscreen").iterdir()], [expected])

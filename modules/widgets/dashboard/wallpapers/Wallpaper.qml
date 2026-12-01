@@ -89,11 +89,12 @@ PanelWindow {
         function onDisplayedWallpaperChanged(): void { wallpaper.syncPresentation(); }
     }
 
-    // Apply is the user's retry: a failed palette job keeps its request,
-    // so reapplying the same override must bump the job's revision.
-    function retryFailedColors(): void {
+    // Reapplying the shown override changes no bound value. Retry a failed
+    // palette and settle the pending request explicitly.
+    function reapply(): void {
         if (outputColors.failed)
             outputColors.refresh();
+        Qt.callLater(syncPresentation);
     }
 
     function registerWithManager(): void {
@@ -132,8 +133,17 @@ PanelWindow {
             return;
         }
         const key = overridePaletteKey;
-        if (!key || displayColors?.requestKey === key)
+        if (!key)
             return;
+        if (displayColors?.requestKey === key) {
+            // The requested palette is already shown, e.g. after reapplying
+            // it or cancelling back to it. Settle the request.
+            if (pictures.show(overrideWallpaper)) {
+                pendingColors = null;
+                manager.finishOverride(currentScreenName, overrideWallpaper, true);
+            }
+            return;
+        }
         if (pendingColors?.requestKey === key) {
             if (pendingColors.loaded && pictures.show(overrideWallpaper)) {
                 const previous = displayColors;
@@ -547,6 +557,12 @@ PanelWindow {
                 id: mpvpaperRestartTimer
                 interval: 100
                 onTriggered: {
+                    // Stopping mpvpaper is asynchronous. Starting while the old
+                    // process still exits is a no-op, so wait for it to finish.
+                    if (mpvpaperProcess.running) {
+                        restart();
+                        return;
+                    }
                     if (sourceFile && (!wallpaper.tintEnabled || wallpaper.mpvShaderReady)) {
                         mpvpaperProcess.running = true;
                         probe.remaining = 30;
@@ -565,7 +581,8 @@ PanelWindow {
 
             function setShader(path: string): void {
                 if (videoSocket.connected) {
-                    videoSocket.write(JSON.stringify({command: ["set_property", "glsl-shaders", path]}) + "\n");
+                    // A list node; the string "" would leave an empty shader entry.
+                    videoSocket.write(JSON.stringify({command: ["set_property", "glsl-shaders", path ? [path] : []]}) + "\n");
                     videoSocket.flush();
                 }
             }

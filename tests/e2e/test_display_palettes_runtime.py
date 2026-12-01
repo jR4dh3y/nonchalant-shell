@@ -120,10 +120,14 @@ ShellRoot {
         function set(path: string, output: string): void { manager.setWallpaper(path, output); }
         function openPopup(name: string): void { displays.instances.find(output => output.name === name)?.openPopup(); }
         function clear(output: string): void { manager.clearPerScreenWallpaper(output); }
+        function pending(output: string): string {
+            return String(Object.prototype.hasOwnProperty.call(manager.requestedOverrides, output));
+        }
         function preset(name: string): void { manager.setColorPreset(name); }
         function scheme(name: string): void { manager.setMatugenScheme(name); }
         function selectScheme(name: string): string { return displays.instances[0].selectScheme(name); }
         function light(on: bool): void { Config.theme.lightMode = on; }
+        function mode(name: string): void { manager.setWallpaperMode(name); }
     }
 }
 '''
@@ -155,7 +159,9 @@ def exercise(fixture):
         }
         Timer { id: holdImage; interval: 450 }""").replace(
             'source: slot.isFrame ?', 'source: holdImage.running ? "" : slot.isFrame ?'))
-        test_video = session.env.get("NONCHALANT_TEST_MPV") == "1"
+        # Video playback runs whenever its tools exist; NONCHALANT_TEST_MPV=0 opts out.
+        test_video = session.env.get("NONCHALANT_TEST_MPV") != "0" and all(
+            shutil.which(tool) for tool in ("mpvpaper", "mpv", "ffmpeg", "grim"))
         if not test_video:
             (fixture / "source/modules/widgets/dashboard/wallpapers/mpvpaper.sh").write_text("exit 0\n")
         shutil.copytree(ROOT / "scripts", fixture / "source/scripts")
@@ -409,10 +415,27 @@ fi""", 1))
         expect({left: colors["last"], right: colors["right"]}, colors["last"])
         ipc("set", paths["global"], "")
         expect({left: colors["global"], right: colors["right"]})
+        # Reapplying the shown override settles it, so the saved choice wins again.
+        ipc("set", paths["right"], right)
+        session.wait("reapplied override is no longer pending", lambda: ipc("pending", right).strip() == "false")
 
         preset_source = json.loads((ROOT / "assets/colors/Catppuccin/dark.json").read_text())["sourceColor"].lower()
         ipc("preset", "Catppuccin")
         expect({left: preset_source, right: preset_source}, preset_source)
+        # User presets may name colors. The loaded palette must still match.
+        named = json.loads((ROOT / "assets/colors/Catppuccin/dark.json").read_text())
+        named["background"] = "white"
+        named_dir = Path(session.env["HOME"]) / ".config/nonchalant/colors/Named"
+        named_dir.mkdir(parents=True)
+        (named_dir / "dark.json").write_text(json.dumps(named))
+        ipc("preset", "Named")
+        ipc("set", paths["next"], "")
+        session.wait("named preset colors commit the global wallpaper", lambda:
+            state()[1][left]["displayedWallpaper"] == paths["next"])
+        ipc("preset", "Catppuccin")
+        ipc("set", paths["global"], "")
+        session.wait("global wallpaper restored", lambda:
+            state()[1][left]["displayedWallpaper"] == paths["global"])
         ipc("clear", left)
         hold_extraction.write_text("right.png")
         ipc("scheme", "scheme-noctalia-vibrant")
@@ -456,6 +479,41 @@ fi""", 1))
                 session.wait("mpvpaper is playing", lambda: state()[1][right]["videoPlaying"])
                 for color in ("dd2288", "22cc88"):
                     session.wait(f"video playback frame #{color}", lambda: wallpaper_shows(color))
+
+                def mpv(name):
+                    try:
+                        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+                            connection.settimeout(1)
+                            connection.connect(str(runtime / f"nonchalant_mpv_socket_{right}"))
+                            connection.sendall(json.dumps({"command": ["get_property", name], "request_id": 7}).encode() + b"\n")
+                            reply = b""
+                            while True:
+                                reply += connection.recv(65536)
+                                for line in reply.split(b"\n"):
+                                    message = json.loads(line) if line.strip().startswith(b"{") else {}
+                                    if message.get("request_id") == 7:
+                                        return message.get("data")
+                    except (OSError, ValueError):
+                        return None
+
+                # Mode changes restart the owned player with new display options.
+                session.wait("crop mode scales to fill", lambda: mpv("panscan") == 1.0)
+                ipc("mode", "fit")
+                session.wait("fit mode restarts the player", lambda: mpv("panscan") == 0.0)
+                session.wait("player is back after the mode change", lambda: state()[1][right]["videoPlaying"])
+                ipc("mode", "crop")
+                session.wait("crop mode restored", lambda: mpv("panscan") == 1.0)
+
+                # Tint updates reach the running player as a shader.
+                def set_tint(enabled):
+                    saved = json.loads((cache / "wallpapers.json").read_text())
+                    saved["tintEnabled"] = enabled
+                    (cache / "wallpapers.json").write_text(json.dumps(saved))
+
+                set_tint(True)
+                session.wait("tint loads a shader", lambda: bool(mpv("glsl-shaders")))
+                set_tint(False)
+                session.wait("tint off clears the shader", lambda: mpv("glsl-shaders") == [])
                 ipc("set", paths["next"], right)
                 session.wait("still image after mpvpaper", lambda: wallpaper_shows(colors["next"][1:]))
                 def player_stopped():
