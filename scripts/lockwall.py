@@ -20,6 +20,8 @@ WEB_IMAGE_EXTENSIONS = {".webp", ".avif"}
 
 class LockscreenWallpaperGenerator:
     def __init__(self, wallpaper_path: str, data_path: str):
+        # QML hashes the path exactly as configured; Path() would normalise it.
+        self.cache_key = wallpaper_path
         self.current_wallpaper = Path(wallpaper_path).expanduser()
         self.data_path = Path(data_path)
         self.lockscreen_dir: Optional[Path] = None
@@ -47,7 +49,7 @@ class LockscreenWallpaperGenerator:
         if self.lockscreen_dir is None:
             raise RuntimeError("Lockscreen directory not initialized")
 
-        output_name = hashlib.md5(os.fsencode(self.current_wallpaper), usedforsecurity=False).hexdigest() + ".jpg"
+        output_name = hashlib.md5(os.fsencode(self.cache_key), usedforsecurity=False).hexdigest() + ".jpg"
         return self.lockscreen_dir / output_name
 
     def extract_first_frame(self) -> Tuple[bool, str]:

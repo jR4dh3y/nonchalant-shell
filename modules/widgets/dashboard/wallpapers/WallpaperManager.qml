@@ -82,8 +82,10 @@ Scope {
         if (!globalColors.ready)
             return;
         const result = JSON.parse(globalColors.resultText);
-        // Compare the loaded colors before the OLED overrides.
-        if (Object.keys(result).every(role => Colors.adapter[role]?.toString() === result[role].toLowerCase()))
+        // Compare the loaded colors before the OLED overrides. Compare parsed
+        // colors: presets may spell them as names or short hex.
+        if (Object.keys(result).every(role => Colors.adapter[role] !== undefined
+                && Qt.colorEqual(Colors.adapter[role], result[role])))
             commitGlobalWallpaper(path);
     }
 
@@ -151,7 +153,7 @@ Scope {
         // failed palette must be retried explicitly.
         if (targetScreen) {
             requestedOverrides = Object.assign({}, requestedOverrides, { [targetScreen]: path });
-            wallpaperOutputs.find(output => output.currentScreenName === targetScreen)?.retryFailedColors();
+            wallpaperOutputs.find(output => output.currentScreenName === targetScreen)?.reapply();
         } else {
             requestedGlobalWallpaper = path;
             if (globalColors.failed)
