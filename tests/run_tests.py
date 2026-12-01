@@ -114,7 +114,7 @@ def run_schema_tests(collector: TestResultCollector, verbose: bool):
 def run_compositor_tests(collector: TestResultCollector, verbose: bool):
     print("\n--- Running Actual Compositor Codecs (Node.js) ---")
     files = ["tests/compositor/test_niri.js", "tests/compositor/test_hyprland.js"]
-    code, stdout, stderr, duration = run_command(["node", "--test", *files])
+    code, stdout, stderr, duration = run_command(["node", "--test", "--test-reporter=tap", *files])
     passed_match = re.search(r"^# pass (\d+)$", stdout, re.MULTILINE)
     failed_match = re.search(r"^# fail (\d+)$", stdout, re.MULTILINE)
     passed = int(passed_match.group(1)) if passed_match else 0
@@ -203,6 +203,7 @@ def main():
         run_unittest_suite("Tier 1: Cider Lyrics", "tests.unit.test_cider_lyrics", collector, args.verbose)
         run_unittest_suite("Tier 1: Media Duration", "tests.unit.test_media_duration", collector, args.verbose)
         run_unittest_suite("Tier 1: Wallpaper Palette", "tests.unit.test_wallpaper_palette", collector, args.verbose)
+        run_unittest_suite("Tier 1: Agent Usage", "tests.unit.test_agent_usage", collector, args.verbose)
 
     if run_all or args.tier2:
         run_unittest_suite("Tier 2: Boundary & Corner Cases", "tests.unit.test_tier2_boundaries", collector, args.verbose)
@@ -222,10 +223,12 @@ def main():
         run_unittest_suite("Tier 4: Lyrics Layout Runtime", "tests.e2e.test_lyrics_layout_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: App Search Runtime", "tests.e2e.test_appsearch_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: Button Hover Runtime", "tests.e2e.test_button_hover_runtime", collector, args.verbose)
+        run_unittest_suite("Tier 4: Side Pane Monitor Runtime", "tests.e2e.test_side_pane_monitor_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: Pills Runtime", "tests.e2e.test_pills_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: Deck Runtime", "tests.e2e.test_deck_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: Tooltip Lifecycle Runtime", "tests.e2e.test_tooltip_runtime", collector, args.verbose)
         run_unittest_suite("Tier 4: Niri Colors Runtime", "tests.e2e.test_niri_colors_runtime", collector, args.verbose)
+        run_unittest_suite("Tier 4: Display Palettes Runtime", "tests.e2e.test_display_palettes_runtime", collector, args.verbose)
 
     if args.json:
         report = {

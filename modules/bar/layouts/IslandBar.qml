@@ -6,6 +6,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Widgets
 import qs.config
+import qs.modules.bar.agentusage
 import qs.modules.bar.clock
 import qs.modules.bar.systray
 import qs.modules.bar.audioformat
@@ -21,10 +22,19 @@ import ".."
 
 Item {
     id: root
+    readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
 
     anchors.fill: parent
     required property ShellScreen screen
     focus: true
+
+    Connections {
+        target: AgentUsage
+        function onEnabledChanged() {
+            if (!AgentUsage.enabled && root.currentMode === "usage")
+                root.collapse();
+        }
+    }
 
     Component.onCompleted: {
         root.containerY = root.shouldBeRevealed ? 0 : -root.islandHeight;
@@ -193,7 +203,7 @@ Item {
     readonly property color batteryColor: {
         let _ = Battery.percentage;
         let __ = Battery.isPluggedIn;
-        return Battery.statusColor();
+        return Battery.statusColor(root.shellPalette);
     }
 
     readonly property bool audioMuted: Audio.sink?.audio?.muted ?? false
@@ -470,6 +480,9 @@ Item {
             if (root.currentMode === "wallpapers") {
                 return Math.min(540, root.width - 32);
             }
+            if (root.currentMode === "usage") {
+                return Math.min(Styling.fontSize(0) * 34, root.width - 32);
+            }
             return Math.min(420, root.width - 32);
         }
         return Math.min(Math.max(collapsedRow.implicitWidth + collapsedRow.anchors.leftMargin + collapsedRow.anchors.rightMargin, 200), Math.max(200, root.width - 32));
@@ -493,6 +506,9 @@ Item {
             return wifiView.implicitHeight;
         case "bluetooth":
             return bluetoothView.implicitHeight;
+        case "usage":
+            return Math.min((usageLoader.item?.implicitHeight ?? Styling.fontSize(0) * 6)
+                + usageLoader.anchors.margins * 2, root.height - root.islandHeight);
         case "stats":
             return statsView.implicitHeight;
         case "alerts":
@@ -825,14 +841,14 @@ Item {
                     anchors.rightMargin: 12
                     height: 4
                     radius: Styling.pillRadius(height)
-                    color: Qt.rgba(Colors.overBackground.r, Colors.overBackground.g, Colors.overBackground.b, 0.2)
+                    color: root.shellPalette.surfaceContainerHighest
 
                     Rectangle {
                         height: parent.height
                         radius: parent.radius
                         width: Math.max(height, parent.width * Math.max(0, Math.min(1, root.osdValue)))
                         visible: root.osdValue > 0
-                        color: root.osdMuted ? Colors.outline : Styling.srItem("overprimary")
+                        color: root.osdMuted ? root.shellPalette.outlineVariant : Styling.srItem("overprimary", root.shellPalette)
 
                         Behavior on width {
                             enabled: Motion.enabled
@@ -970,9 +986,9 @@ Item {
                                     verticalAlignment: Text.AlignVCenter
                                     progress: (root.isMediaPlaying && MprisController.length > 0) ? MprisController.progress : 0.0
                                     isPlaying: root.isMediaPlaying
-                                    baseColor: Colors.overBackground
-                                    fillColor: Colors.primary
-                                    highlightColor: Colors.primaryFixed ?? Colors.primary
+                                    baseColor: root.shellPalette.overBackground
+                                    fillColor: root.shellPalette.primary
+                                    highlightColor: root.shellPalette.primaryFixed ?? root.shellPalette.primary
                                 }
 
                                 MouseArea {
@@ -992,7 +1008,7 @@ Item {
                             // Separator
                             Text {
                                 text: "|"
-                                color: Colors.overSurfaceVariant
+                                color: root.shellPalette.overSurfaceVariant
                                 opacity: 0.5
                                 font.pixelSize: Styling.fontSize(-2)
                                 renderType: Text.NativeRendering
@@ -1019,7 +1035,7 @@ Item {
                                         font.family: Config.theme.monoFont
                                         font.pixelSize: Styling.fontSize(-1)
                                         font.bold: true
-                                        color: dateMouse.containsMouse ? Colors.primary : Colors.overBackground
+                                        color: dateMouse.containsMouse ? root.shellPalette.primary : root.shellPalette.overBackground
                                         renderType: Text.NativeRendering
                                     }
                                 }
@@ -1043,7 +1059,7 @@ Item {
                             // Separator
                             Text {
                                 text: "|"
-                                color: Colors.overSurfaceVariant
+                                color: root.shellPalette.overSurfaceVariant
                                 opacity: 0.5
                                 font.pixelSize: Styling.fontSize(-2)
                                 renderType: Text.NativeRendering
@@ -1059,7 +1075,7 @@ Item {
                             // Separator before controls
                             Text {
                                 text: "|"
-                                color: Colors.overSurfaceVariant
+                                color: root.shellPalette.overSurfaceVariant
                                 opacity: 0.5
                                 font.pixelSize: Styling.fontSize(-2)
                                 renderType: Text.NativeRendering
@@ -1075,7 +1091,7 @@ Item {
                             Text {
                                 visible: root.alertsCount > 0 || root.hasNotifications
                                 text: "|"
-                                color: Colors.overSurfaceVariant
+                                color: root.shellPalette.overSurfaceVariant
                                 opacity: 0.5
                                 font.pixelSize: Styling.fontSize(-2)
                                 renderType: Text.NativeRendering
@@ -1102,7 +1118,7 @@ Item {
                                         text: Icons.bell
                                         font.family: Icons.font
                                         font.pixelSize: 13
-                                        color: root.hasNotifications ? Colors.primary : (alertsMouse.containsMouse ? Colors.primary : Colors.overBackground)
+                                        color: root.hasNotifications ? root.shellPalette.primary : (alertsMouse.containsMouse ? root.shellPalette.primary : root.shellPalette.overBackground)
                                         renderType: Text.NativeRendering
                                     }
 
@@ -1111,7 +1127,7 @@ Item {
                                         font.family: Config.theme.monoFont
                                         font.pixelSize: Styling.fontSize(-2)
                                         font.bold: true
-                                        color: root.hasNotifications ? Colors.primary : (alertsMouse.containsMouse ? Colors.primary : Colors.overBackground)
+                                        color: root.hasNotifications ? root.shellPalette.primary : (alertsMouse.containsMouse ? root.shellPalette.primary : root.shellPalette.overBackground)
                                         renderType: Text.NativeRendering
                                     }
                                 }
@@ -1263,6 +1279,22 @@ Item {
                         height: implicitHeight
 
                         onBackRequested: root.expand("dashboard")
+                    }
+                }
+
+                IslandPage {
+                    active: root.currentMode === "usage"
+
+                    Loader {
+                        id: usageLoader
+                        anchors.fill: parent
+                        anchors.margins: Styling.fontSize(0)
+                        active: parent.visible
+                        sourceComponent: AgentUsagePanel {
+                            opened: root.currentMode === "usage"
+                            screenName: root.screen.name
+                            onCloseRequested: root.collapse()
+                        }
                     }
                 }
 

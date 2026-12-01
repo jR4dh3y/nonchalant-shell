@@ -179,6 +179,32 @@ ShellRoot {
                 }
                 console.log("DECK_FOOTPRINT_PASSED")
             }
+
+            function test_agent_usage_flyout() {
+                const settings = Config.bar.agentUsage
+                const providers = [...settings.providers]
+                const drawer = item("deckDrawer")
+                try {
+                    settings.providers = []
+                    for (const position of ["top", "bottom"]) {
+                        Config.bar.position = position
+                        settings.enabled = true
+                        click("agentUsageButton")
+                        tryCompare(drawer, "isOpen", true)
+                        compare(drawer.mode, "usage")
+                        tryVerify(() => item("agentUsagePanel")?.opened ?? false)
+                        compare(item("deckPageRail").visible, false)
+                        settings.enabled = false
+                        tryCompare(drawer, "isOpen", false)
+                        tryCompare(item("agentUsageButton"), "visible", false)
+                    }
+                } finally {
+                    settings.enabled = false
+                    settings.providers = providers
+                    Config.bar.position = "top"
+                }
+                console.log("DECK_AGENT_USAGE_PASSED")
+            }
             function test_task_flyout_geometry() {
                 const drawer = item("deckDrawer")
                 for (const edge of ["top", "bottom"]) {
@@ -306,6 +332,19 @@ ShellRoot {
                 click("deckWorkspace-ws2")
                 compare(CompositorService.backend.lastAction, "workspace:ws2")
                 const workspace = item("deckWorkspace-ws1")
+                const empty = item("deckWorkspace-ws2")
+                compare(workspace.label, workspace.displayName)
+                compare(workspace.background.variant, "primary")
+                compare(empty.ink, workspace.shellPalette.overSurfaceVariant)
+                workspace.workspace.active = false
+                empty.workspace.active = true
+                compare(workspace.ink, workspace.shellPalette.secondary)
+                tryCompare(workspace.background, "backgroundOpacity", 0)
+                compare(empty.label, empty.workspace.name)
+                compare(empty.ink, Styling.srItem("primary", empty.shellPalette))
+                compare(empty.background.variant, "primary")
+                empty.workspace.active = false
+                workspace.workspace.active = true
                 mouseWheel(workspace, workspace.width / 2, workspace.height / 2, 0, -120)
                 compare(CompositorService.backend.lastAction, "adjacent:1")
                 GlobalShortcuts.run("dashboard")
@@ -630,7 +669,7 @@ class DeckRuntimeTests(unittest.TestCase):
             # QtTest failures inside a test function print nothing here, so each function must prove it ran.
             markers = ["DECK_" + marker + "_PASSED" for marker in (
                 "FOOTPRINT", "ACTIONS", "ROUTES", "CONTROLS", "HIDDEN", "REFINEMENT", "LAUNCHER",
-                "NETWORK", "POWER", "NARROW", "FOCUS", "FREQUENT")]
+                "NETWORK", "POWER", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
             markers.append("DECK_TRAY_PASSED" if env.get("DECK_TEST_PYTHON") else "DECK_TRAY_SKIPPED")
             missing = [marker for marker in markers if marker not in output]
             self.assertEqual(missing, [], output)

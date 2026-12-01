@@ -5,11 +5,13 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import qs.modules.theme
+import qs.modules.services
 import qs.modules.components
 import qs.config
 
 Item {
     id: root
+    readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
 
     property int maxContentWidth: 480
     readonly property int contentWidth: Math.min(width, maxContentWidth)
@@ -20,7 +22,7 @@ Item {
     }
 
     // Available color names for color picker
-    readonly property var colorNames: Colors.availableColorNames
+    readonly property var colorNames: root.shellPalette.availableColorNames
 
     // Color picker state
     property bool colorPickerActive: false
@@ -75,7 +77,7 @@ Item {
                 text: actionBtn.icon
                 font.family: Icons.font
                 font.pixelSize: 20
-                color: Colors.overSurfaceVariant
+                color: root.shellPalette.overSurfaceVariant
                 visible: actionBtn.icon !== ""
             }
 
@@ -86,7 +88,7 @@ Item {
                 font.family: Config.theme.font
                 font.pixelSize: Styling.fontSize(0)
                 font.bold: true
-                color: Colors.overBackground
+                color: root.shellPalette.overBackground
                 Layout.fillWidth: true
             }
 
@@ -96,7 +98,7 @@ Item {
                 text: Icons.arrowSquareOut
                 font.family: Icons.font
                 font.pixelSize: 18
-                color: Colors.overSurfaceVariant
+                color: root.shellPalette.overSurfaceVariant
             }
         }
 
@@ -137,7 +139,7 @@ Item {
             text: toggleRowRoot.label
             font.family: Config.theme.font
             font.pixelSize: Styling.fontSize(0)
-            color: Colors.overBackground
+            color: root.shellPalette.overBackground
             Layout.fillWidth: true
         }
 
@@ -157,8 +159,8 @@ Item {
                 x: toggleSwitch.leftPadding
                 y: parent.height / 2 - height / 2
                 radius: Styling.pillRadius(height)
-                color: toggleSwitch.checked ? Styling.srItem("overprimary") : Colors.surfaceBright
-                border.color: toggleSwitch.checked ? Styling.srItem("overprimary") : Colors.outline
+                color: toggleSwitch.checked ? Styling.srItem("overprimary", root.shellPalette) : root.shellPalette.surfaceBright
+                border.color: toggleSwitch.checked ? Styling.srItem("overprimary", root.shellPalette) : root.shellPalette.outline
 
                 Behavior on color {
                     enabled: Config.animDuration > 0
@@ -173,7 +175,7 @@ Item {
                     width: parent.height - 4
                     height: width
                     radius: Styling.pillRadius(width)
-                    color: toggleSwitch.checked ? Colors.background : Colors.overSurfaceVariant
+                    color: toggleSwitch.checked ? Styling.srItem("primary", root.shellPalette) : root.shellPalette.overSurfaceVariant
 
                     Behavior on x {
                         enabled: Config.animDuration > 0
@@ -207,7 +209,7 @@ Item {
             text: numberInputRowRoot.label
             font.family: Config.theme.font
             font.pixelSize: Styling.fontSize(0)
-            color: Colors.overBackground
+            color: root.shellPalette.overBackground
             Layout.fillWidth: true
         }
 
@@ -225,7 +227,7 @@ Item {
                 anchors.margins: 8
                 font.family: Config.theme.font
                 font.pixelSize: Styling.fontSize(0)
-                color: Colors.overBackground
+                color: root.shellPalette.overBackground
                 selectByMouse: true
                 clip: true
                 verticalAlignment: TextInput.AlignVCenter
@@ -260,75 +262,80 @@ Item {
             text: numberInputRowRoot.suffix
             font.family: Config.theme.font
             font.pixelSize: Styling.fontSize(0)
-            color: Colors.overSurfaceVariant
+            color: root.shellPalette.overSurfaceVariant
             visible: suffix !== ""
         }
     }
 
-    // Inline component for text input rows
-    component TextInputRow: RowLayout {
-        id: textInputRowRoot
-        property string label: ""
+    component AgentSettingsButton: Button {
+        id: settingsButton
+        property bool primary: false
+        padding: Styling.fontSize(0) * 0.75
+        hoverEnabled: true
+        scale: pressed ? 0.96 : 1
+        PressBehavior on scale { pressed: settingsButton.pressed }
+        background: StyledRect {
+            variant: settingsButton.primary && settingsButton.enabled ? "primary" : "common"
+            radius: Styling.radius(-2)
+            enableBorder: settingsButton.visualFocus
+            HoverTint { hovered: settingsButton.hovered; pressed: settingsButton.pressed }
+        }
+        contentItem: StyledText {
+            text: settingsButton.text
+            color: settingsButton.primary && settingsButton.enabled
+                ? root.shellPalette.overPrimary : root.shellPalette.overBackground
+            opacity: settingsButton.enabled ? 1 : 0.5
+            font.weight: settingsButton.primary ? Font.DemiBold : Font.Normal
+        }
+    }
+
+    component UsageField: ColumnLayout {
+        id: usageField
+        required property string label
         property string value: ""
         property string placeholder: ""
-        signal valueEdited(string newValue)
+        property bool secret: false
+        property bool readOnly: false
+        property alias input: field.text
+        signal submitted()
 
         Layout.fillWidth: true
-        spacing: 8
+        spacing: Styling.fontSize(0) * 0.3
 
-        Text {
-            renderType: Text.NativeRendering
-            font.hintingPreference: Font.PreferFullHinting
-            text: textInputRowRoot.label
+        StyledText {
+            text: usageField.label
+            font.pixelSize: Styling.fontSize(-1)
+            font.weight: Font.DemiBold
+            color: root.shellPalette.overSurfaceVariant
+            Layout.fillWidth: true
+        }
+
+        TextField {
+            id: field
+            objectName: usageField.objectName + "Input"
+            Layout.fillWidth: true
+            implicitHeight: Styling.fontSize(0) * 2.6
+            padding: Styling.fontSize(0) * 0.7
+            echoMode: usageField.secret ? TextInput.Password : TextInput.Normal
+            readOnly: usageField.readOnly
+            selectByMouse: true
+            Accessible.name: usageField.label
+            placeholderText: usageField.placeholder
             font.family: Config.theme.font
             font.pixelSize: Styling.fontSize(0)
-            color: Colors.overBackground
-            Layout.preferredWidth: 100
-        }
-
-        StyledRect {
-            variant: "common"
-            Layout.fillWidth: true
-            Layout.preferredHeight: 32
-            radius: Styling.radius(-2)
-
-            TextInput {
-                renderType: Text.NativeRendering
-                font.hintingPreference: Font.PreferFullHinting
-                id: textInputField
-                anchors.fill: parent
-                anchors.margins: 8
-                font.family: Config.theme.font
-                font.pixelSize: Styling.fontSize(0)
-                color: Colors.overBackground
-                selectByMouse: true
-                clip: true
-                verticalAlignment: TextInput.AlignVCenter
-
-                // Sync text when external value changes
-                readonly property string configValue: textInputRowRoot.value
-                onConfigValueChanged: {
-                    if (!activeFocus && text !== configValue) {
-                        text = configValue;
-                    }
-                }
-                Component.onCompleted: text = configValue
-
-                Text {
-                    anchors.fill: parent
-                    verticalAlignment: Text.AlignVCenter
-                    text: textInputRowRoot.placeholder
-                    font.family: Config.theme.font
-                    font.pixelSize: Styling.fontSize(0)
-                    color: Colors.overSurfaceVariant
-                    visible: textInputField.text === ""
-                }
-
-                onEditingFinished: {
-                    textInputRowRoot.valueEdited(text);
-                }
+            color: root.shellPalette.overBackground
+            placeholderTextColor: root.shellPalette.overSurfaceVariant
+            renderType: Text.NativeRendering
+            background: StyledRect {
+                variant: "common"
+                radius: Styling.radius(-2)
+                enableBorder: field.activeFocus
             }
+            // A successful save can canonicalize the URL while the editor has focus.
+            Component.onCompleted: text = usageField.value
+            onAccepted: usageField.submitted()
         }
+        onValueChanged: if (value !== field.text) field.text = value
     }
 
     // Inline component for segmented selector rows
@@ -357,7 +364,7 @@ Item {
             font.family: Config.theme.font
             font.pixelSize: Styling.fontSize(-1)
             font.weight: Font.Medium
-            color: Colors.overSurfaceVariant
+            color: root.shellPalette.overSurfaceVariant
             visible: selectorRowRoot.label !== ""
         }
 
@@ -439,7 +446,7 @@ Item {
             font.family: Config.theme.font
             font.pixelSize: Styling.fontSize(-1)
             font.weight: Font.Medium
-            color: Colors.overSurfaceVariant
+            color: root.shellPalette.overSurfaceVariant
         }
 
         Text {
@@ -448,7 +455,7 @@ Item {
             text: "Empty = all screens"
             font.family: Config.theme.font
             font.pixelSize: Styling.fontSize(-2)
-            color: Colors.outline
+            color: root.shellPalette.outline
             Layout.bottomMargin: 4
         }
 
@@ -515,6 +522,7 @@ Item {
     // Main content
     Flickable {
         id: mainFlickable
+        objectName: "shellSettingsScroll"
         anchors.fill: parent
         contentHeight: mainColumn.implicitHeight
         clip: true
@@ -574,7 +582,7 @@ Item {
                             font.family: Config.theme.font
                             font.pixelSize: Styling.fontSize(-1)
                             font.weight: Font.Medium
-                            color: Colors.overSurfaceVariant
+                            color: root.shellPalette.overSurfaceVariant
                             Layout.bottomMargin: -4
                         }
 
@@ -676,7 +684,7 @@ Item {
                             text: "When enabled, Nonchalant sends track metadata such as artist and title to LRCLIB to find matching lyrics."
                             font.family: Config.theme.font
                             font.pixelSize: Styling.fontSize(-2)
-                            color: Colors.overSurfaceVariant
+                            color: root.shellPalette.overSurfaceVariant
                             wrapMode: Text.Wrap
                         }
 
@@ -700,6 +708,147 @@ Item {
                         }
                     }
 
+                    ColumnLayout {
+                        id: agentUsageSettings
+                        objectName: "agentUsageSettings"
+                        visible: root.currentSection === "agent-usage"
+                        Layout.fillWidth: true
+                        spacing: Styling.fontSize(0) * 0.65
+                        onVisibleChanged: if (!visible) managementKey.input = ""
+
+                        ToggleRow {
+                            label: "Show Agent Usage in the bar"
+                            checked: AgentUsage.enabled
+                            onToggled: value => {
+                                const settings = Config.bar?.agentUsage;
+                                if (settings)
+                                    settings.enabled = value;
+                            }
+                        }
+
+                        Separator { Layout.topMargin: Styling.fontSize(0) / 4 }
+
+                        StyledText {
+                            text: "Providers"
+                            font.weight: Font.DemiBold
+                            color: root.shellPalette.overSurfaceVariant
+                        }
+
+                        Repeater {
+                            model: AgentUsage.sources
+                            delegate: ToggleRow {
+                                required property AgentUsage.UsageSource modelData
+                                label: modelData.label
+                                checked: AgentUsage.selected.includes(modelData.key)
+                                onToggled: value => AgentUsage.chooseSource(modelData.key, value)
+                            }
+                        }
+
+                        StyledText {
+                            visible: AgentUsage.selected.includes("claude")
+                            Layout.fillWidth: true
+                            text: "Claude Code supplies limits through its status line. Set the status-line command in Claude Code settings. If you already use a status line, pipe a copy of its input to this command."
+                            font.pixelSize: Styling.fontSize(-1)
+                            color: root.shellPalette.overSurfaceVariant
+                            wrapMode: Text.Wrap
+                        }
+
+                        UsageField {
+                            visible: AgentUsage.selected.includes("claude")
+                            label: "Status-line command"
+                            value: AgentUsage.claudeCommand
+                            readOnly: true
+                        }
+
+                        StyledRect {
+                            visible: AgentUsage.selected.includes("proxy")
+                            Layout.fillWidth: true
+                            implicitHeight: proxyForm.implicitHeight + proxyForm.inset * 2
+                            variant: "pane"
+                            radius: Styling.radius(0)
+
+                            ColumnLayout {
+                                id: proxyForm
+                                readonly property real inset: Styling.fontSize(0)
+                                x: inset
+                                y: inset
+                                width: parent.width - inset * 2
+                                spacing: inset * 0.75
+
+                                StyledText {
+                                    text: "CLIProxyAPI connection"
+                                    font.weight: Font.DemiBold
+                                    color: root.shellPalette.overBackground
+                                }
+
+                                UsageField {
+                                    id: proxyUrl
+                                    objectName: "agentUsageProxyUrl"
+                                    label: "Base URL"
+                                    value: AgentUsage.proxyUrl
+                                    placeholder: "https://proxy.example"
+                                    enabled: !AgentUsage.proxyBusy
+                                }
+
+                                UsageField {
+                                    id: managementKey
+                                    objectName: "agentUsageManagementKey"
+                                    label: "Management key"
+                                    placeholder: AgentUsage.proxyUrl ? "Enter a replacement key" : "Paste your management key"
+                                    secret: true
+                                    enabled: !AgentUsage.proxyBusy
+                                    onVisibleChanged: if (!visible) input = ""
+                                    onSubmitted: if (saveProxy.enabled) proxyForm.saveKey()
+                                }
+
+                                function saveKey(): void {
+                                    AgentUsage.changeProxy("store", proxyUrl.input, managementKey.input);
+                                }
+
+                                Connections {
+                                    target: AgentUsage
+                                    function onProxyKeySaved() {
+                                        managementKey.input = "";
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+
+                                    AgentSettingsButton {
+                                        id: saveProxy
+                                        objectName: "agentUsageSaveProxy"
+                                        text: "Save key"
+                                        primary: true
+                                        enabled: !AgentUsage.proxyBusy && proxyUrl.input.trim() !== "" && managementKey.input.trim() !== ""
+                                        onClicked: proxyForm.saveKey()
+                                    }
+
+                                    AgentSettingsButton {
+                                        objectName: "agentUsageClearProxy"
+                                        text: "Remove key"
+                                        visible: AgentUsage.proxyUrl !== ""
+                                        enabled: !AgentUsage.proxyBusy
+                                        onClicked: AgentUsage.changeProxy("clear", AgentUsage.proxyUrl, "")
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: AgentUsage.proxyBusy ? "Updating the desktop keyring…"
+                                        : AgentUsage.proxyMessage || (AgentUsage.proxyUrl ? "Key saved in the desktop keyring."
+                                                                                         : "The key is stored in your desktop keyring.")
+                                    color: AgentUsage.proxyError ? root.shellPalette.danger : root.shellPalette.overSurfaceVariant
+                                    font.pixelSize: Styling.fontSize(-1)
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                        }
+                    }
+
+
                     Separator {
                         Layout.fillWidth: true
                         visible: false
@@ -721,7 +870,7 @@ Item {
                             font.family: Config.theme.font
                             font.pixelSize: Styling.fontSize(-1)
                             font.weight: Font.Medium
-                            color: Colors.overSurfaceVariant
+                            color: root.shellPalette.overSurfaceVariant
                             Layout.bottomMargin: -4
                         }
 
@@ -765,7 +914,7 @@ Item {
                             text: "When enabled, Nonchalant sends track metadata such as artist and title to LRCLIB to find matching lyrics."
                             font.family: Config.theme.font
                             font.pixelSize: Styling.fontSize(-2)
-                            color: Colors.overSurfaceVariant
+                            color: root.shellPalette.overSurfaceVariant
                             wrapMode: Text.Wrap
                         }
                     }
@@ -784,7 +933,7 @@ Item {
                             font.family: Config.theme.font
                             font.pixelSize: Styling.fontSize(-1)
                             font.weight: Font.Medium
-                            color: Colors.overSurfaceVariant
+                            color: root.shellPalette.overSurfaceVariant
                             Layout.bottomMargin: -4
                         }
 
@@ -817,7 +966,7 @@ Item {
                             font.family: Config.theme.font
                             font.pixelSize: Styling.fontSize(-1)
                             font.weight: Font.Medium
-                            color: Colors.overSurfaceVariant
+                            color: root.shellPalette.overSurfaceVariant
                             Layout.bottomMargin: -4
                         }
 

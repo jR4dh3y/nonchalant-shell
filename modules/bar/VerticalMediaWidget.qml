@@ -5,7 +5,7 @@ import qs.modules.components
 import qs.modules.services
 import qs.modules.theme
 
-StyledRect {
+Item {
     id: root
 
     required property int buttonSize
@@ -20,18 +20,11 @@ StyledRect {
     implicitHeight: Math.min(Math.max(buttonSize, maximumHeight),
         Math.max(buttonSize, trackTitle.implicitWidth + inset * 2))
     visible: MprisController.activePlayer !== null
-    variant: "common"
-    radius: Styling.radius(-4)
     scale: mediaMouse.pressed ? 0.96 : 1
     Accessible.role: Accessible.Button
     Accessible.name: root.title
 
     PressBehavior on scale {
-        pressed: mediaMouse.pressed
-    }
-
-    HoverTint {
-        hovered: mediaMouse.containsMouse
         pressed: mediaMouse.pressed
     }
 

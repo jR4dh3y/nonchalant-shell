@@ -16,6 +16,7 @@ import QtTest
 import Quickshell
 import Quickshell.Io
 import qs.config
+import qs.modules.bar.agentusage
 import qs.modules.bar.layouts
 import qs.modules.bar.workspaces
 import qs.modules.services
@@ -28,6 +29,7 @@ ShellRoot {
     CompositorWorkspace {
         id: testWorkspace
         Component.onCompleted: this.id = "1"
+        idx: 1
         active: true
         output: Quickshell.screens[0].name
         windows: compositorState.windows.filter(window => window.workspaceId === "1").length
@@ -63,6 +65,9 @@ ShellRoot {
         implicitHeight: 900
         Item { id: screenHost; property ShellScreen screen: Quickshell.screens[0] }
         Loader { id: bar; anchors.fill: parent }
+        Component { id: defaultBar; DefaultBar { screen: Quickshell.screens[0] } }
+        Component { id: narrowUsage; AgentUsagePanel { screenName: Quickshell.screens[0].name; opened: true } }
+        SignalSpy { id: usageRequests; target: AgentUsage.sources[0].process; signalName: "started" }
         Component { id: left; LeftBar { screen: Quickshell.screens[0] } }
         Component { id: taskbar; NonchalantTaskbar { bar: screenHost } }
         Component { id: island; IslandBar { screen: Quickshell.screens[0] } }
@@ -80,6 +85,123 @@ ShellRoot {
         TestCase {
             name: "BarContextText"
             when: Config.initialLoadComplete
+
+            function test_agent_usage_all_bar_layouts() {
+                const previousStyle = Config.bar.style
+                const previousPin = Config.bar.pinned
+                const previousPosition = Config.bar.position
+                try {
+                    compare(AgentUsage.enabled, false)
+                    Config.bar.pinned = true
+                    Config.bar.agentUsage.enabled = true
+                    tryCompare(AgentUsage, "badgeText", "58%", 5000)
+                    const requestCount = usageRequests.count
+                    const source = AgentUsage.sources[0]
+                    verify(source.refreshAfter > Date.now() + 250000)
+                    // Opening a new popup after the previous 30-second cooldown still uses the cache.
+                    source.refreshAfter -= 31000
+                    const narrowPanel = createTemporaryObject(narrowUsage, bar.parent, {width: 285, height: 400})
+                    const narrowGrid = findChild(narrowPanel, "agentUsageMeterGrid")
+                    verify(narrowGrid !== null)
+                    tryCompare(narrowGrid, "columns", 1)
+                    const narrowMeter = findChild(narrowPanel, "agentUsageMeter")
+                    verify(narrowMeter !== null)
+                    waitForRendering(narrowMeter)
+                    mouseClick(narrowMeter, narrowMeter.width / 2, narrowMeter.height / 2, Qt.RightButton)
+                    tryCompare(AgentUsage, "preferred", "codex")
+                    narrowMeter.forceActiveFocus()
+                    keyClick(Qt.Key_Space)
+                    tryCompare(AgentUsage, "preferred", "")
+                    // Tab focus scrolls a clipped meter into view, then back.
+                    narrowPanel.height = 160
+                    const narrowScroll = findChild(narrowPanel, "agentUsageScroll")
+                    tryVerify(() => narrowScroll.contentHeight > narrowScroll.height)
+                    const narrowMeters = []
+                    for (const row of narrowGrid.parent.children.filter(child => child.objectName === "agentUsageMeterGrid"))
+                        for (const slot of row.children)
+                            if (slot.item?.objectName === "agentUsageMeter")
+                                narrowMeters.push(slot.item)
+                    const lastMeter = narrowMeters[narrowMeters.length - 1]
+                    compare(narrowScroll.contentY, 0)
+                    lastMeter.forceActiveFocus()
+                    const lastBottom = lastMeter.mapToItem(narrowScroll, 0, lastMeter.height).y
+                    verify(narrowScroll.contentY > 0 && lastBottom <= narrowScroll.height + 1, "focused meter scrolled into view")
+                    narrowMeters[0].forceActiveFocus()
+                    compare(narrowScroll.contentY, 0)
+                    narrowPanel.visible = false
+                    for (const [style, component, position] of [
+                        ["default", defaultBar, "top"], ["default", defaultBar, "bottom"],
+                        ["island", island, "top"], ["pills", pills, "top"], ["left", left, "top"]
+                    ]) {
+                        Config.bar.style = style
+                        Config.bar.position = position
+                        bar.sourceComponent = component
+                        tryVerify(() => bar.item !== null)
+                        const button = findChild(bar.item, "agentUsageButton")
+                        verify(button !== null, style)
+                        waitForRendering(button)
+                        if (style === "island" || style === "pills")
+                            tryVerify(() => bar.item.revealProgress >= 0.99, 3000, style)
+                        tryVerify(() => button.visible && button.enabled && button.width > 0
+                            && button.mapToItem(bar.parent, button.width / 2, button.height / 2).y >= 0, 3000, style)
+                        mouseClick(button, button.width / 2, button.height / 2, Qt.LeftButton)
+                        if (style === "default" || style === "left") {
+                            tryCompare(button, "popupOpen", true, 1000, style)
+                            // BarContent hands keyboard focus to the panel only while this is set.
+                            compare(bar.item.popupInputActive, true, style)
+                        } else
+                            tryCompare(bar.item, "currentMode", "usage")
+                        tryVerify(() => findChild(bar.item, "agentUsagePanel")?.opened ?? false, 1000, style)
+                        const usagePanel = findChild(bar.item, "agentUsagePanel")
+                        tryVerify(() => findChild(usagePanel, "agentUsageMeter") !== null, 3000, style)
+                        const grid = findChild(usagePanel, "agentUsageMeterGrid")
+                        verify(grid !== null, style)
+                        tryCompare(grid, "columns", 2, 1000, style)
+                        const meter = findChild(grid, "agentUsageMeter")
+                        verify(meter !== null && meter.percent !== "" && meter.countdown !== "", style)
+                        const pair = grid.children.filter(slot => slot.item?.objectName === "agentUsageMeter")
+                        compare(pair.length, 2, style)
+                        compare(pair[0].item.name, pair[1].item.name, style)
+                        compare(pair[0].item.windowLabel, "5 hours", style)
+                        compare(pair[1].item.windowLabel, "7 days", style)
+                        compare(pair[0].item.logo, "openai", style)
+                        tryVerify(() => pair[0].x < pair[1].x && pair[0].y === pair[1].y, 1000, style)
+                        if (style === "default" && position === "top") {
+                            const accountRows = grid.parent.children.filter(row => row.objectName === "agentUsageMeterGrid")
+                            compare(accountRows.length, 3)
+                            const weekly = accountRows[2].children.filter(slot => slot.item?.objectName === "agentUsageMeter")
+                            compare(weekly.length, 1)
+                            compare(weekly[0].item.windowLabel, "7 days")
+                            tryVerify(() => Math.abs(weekly[0].width - accountRows[2].width) <= 1)
+                            tryVerify(() => Math.abs(accountRows[2].width - usagePanel.width) <= 1,
+                                1000, "Meters use both edges of the content area")
+                        }
+                        if (style === "left") {
+                            Config.bar.agentUsage.enabled = false
+                            tryCompare(button, "visible", false, 1000, style)
+                        } else {
+                            usagePanel.closeRequested()
+                        }
+                        if (style === "default" || style === "left") {
+                            tryCompare(button, "popupOpen", false, 1000, style)
+                            compare(bar.item.popupInputActive, false, style)
+                            const popup = findChild(button, "agentUsagePopup")
+                            tryCompare(popup, "visible", false, 1500, style)
+                        } else {
+                            tryCompare(bar.item, "currentMode", "collapsed")
+                        }
+                        bar.sourceComponent = undefined
+                    }
+                    compare(usageRequests.count, requestCount, "Opening the popup reuses the snapshot")
+                } finally {
+                    bar.sourceComponent = undefined
+                    Config.bar.agentUsage.enabled = false
+                    Config.bar.style = previousStyle
+                    Config.bar.pinned = previousPin
+                    Config.bar.position = previousPosition
+                }
+                console.log("BAR_AGENT_USAGE_LAYOUTS_PASSED")
+            }
 
             function findLabel(item) {
                 if (String(item).startsWith("FluidTextProgress")) return item
@@ -110,12 +232,61 @@ ShellRoot {
                         "A newly created switcher must populate an already loaded workspace list")
                     tryVerify(() => bar.item.activeWorkspaceButton !== null)
                     const button = bar.item.activeWorkspaceButton
+                    const highlight = findChild(bar.item, component === left
+                        ? "verticalWorkspaceHighlight" : "activeWorkspaceHighlight")
+                    verify(highlight !== null)
+                    compare(highlight.variant, "primary")
+                    if (component === left) {
+                        verify(!button.showLabel && button.showWindows)
+                    } else {
+                        const label = findChild(button, "workspaceButton-1-label")
+                        tryCompare(label, "visible", false)
+                        verify(button.active && button.occupied)
+                    }
                     testWorkspace.name = "Renamed " + index
                     compare(bar.item.activeWorkspaceButton, button,
                         "A metadata update must not recreate workspace delegates")
                     bar.sourceComponent = undefined
                 }
                 console.log("BAR_WORKSPACE_INITIALIZATION_PASSED")
+            }
+
+            function test_horizontal_workspace_occupancy() {
+                testWorkspace.name = "media"
+                testWorkspace.isNamed = true
+                compositorState.workspaces = [testWorkspace, secondWorkspace, thirdWorkspace]
+                testWindow.workspaceId = "2"
+                compositorState.windows = [testWindow]
+                bar.sourceComponent = taskbar
+                tryVerify(() => bar.item !== null)
+                const active = findChild(bar.item, "workspaceButton-1-label")
+                const second = findChild(bar.item, "workspaceButton-2-label")
+                const third = findChild(bar.item, "workspaceButton-3-label")
+                const highlight = findChild(bar.item, "activeWorkspaceHighlight")
+                const secondBackground = findChild(bar.item, "workspaceButton-2-background")
+                const thirdBackground = findChild(bar.item, "workspaceButton-3-background")
+                const occupiedInk = Colors.secondary
+                tryCompare(active, "visible", true)
+                compare(active.text, "media")
+                compare(active.color, Styling.srItem("primary", Colors))
+                verify(second.visible && third.visible)
+                compare(highlight.variant, "primary")
+                compare(secondBackground.variant, "transparent")
+                compare(second.color, occupiedInk)
+                compare(thirdBackground.variant, "transparent")
+                compare(third.color, Colors.overSurfaceVariant)
+
+                testWindow.workspaceId = "3"
+                tryCompare(secondBackground, "variant", "transparent")
+                tryCompare(second, "color", Colors.overSurfaceVariant)
+                compare(thirdBackground.variant, "transparent")
+                tryCompare(third, "color", occupiedInk)
+                testWindow.workspaceId = "1"
+                tryVerify(() => bar.item.activeWorkspaceButton.occupied)
+                compare(highlight.variant, "primary")
+                tryCompare(active, "visible", false)
+                testWorkspace.isNamed = false
+                console.log("BAR_HORIZONTAL_WORKSPACE_OCCUPANCY_PASSED")
             }
 
             function test_vertical_workspace_occupancy() {
@@ -126,28 +297,43 @@ ShellRoot {
                 tryVerify(() => bar.item !== null)
                 const occupied = findChild(bar.item, "verticalWorkspaceButton-2")
                 const empty = findChild(bar.item, "verticalWorkspaceButton-3")
+                const highlight = findChild(bar.item, "verticalWorkspaceHighlight")
+                compare(highlight.variant, "primary")
+                verify(bar.item.activeWorkspaceButton.showLabel)
+                compare(bar.item.activeWorkspaceButton.foregroundColor, Styling.srItem("primary", Colors))
                 verify(occupied !== undefined && empty !== undefined)
-                compare(occupied.foregroundColor, Styling.srItem("overprimary"))
-                compare(empty.foregroundColor, Colors.overBackground)
+                const occupiedInk = Colors.secondary
+                compare(occupied.foregroundColor, occupiedInk)
+                compare(empty.foregroundColor, Colors.overSurfaceVariant)
                 compare(occupied.description, "1 window")
                 const snapshots = Quickshell.env("NONCHALANT_BAR_SNAPSHOTS")
                 if (snapshots) grabImage(bar.item.barHitbox).save(snapshots + "/workspace-occupancy.png")
                 testWindow.workspaceId = "3"
-                tryCompare(occupied, "foregroundColor", Colors.overBackground)
-                tryCompare(empty, "foregroundColor", Styling.srItem("overprimary"))
+                tryCompare(occupied, "foregroundColor", Colors.overSurfaceVariant)
+                tryCompare(empty, "foregroundColor", occupiedInk)
                 compare(occupied.description, "0 windows")
                 compare(empty.description, "1 window")
                 testWorkspace.active = false
                 thirdWorkspace.active = true
-                tryVerify(() => findChild(bar.item, "verticalWorkspaceButton-3")?.showWindows === true)
+                tryVerify(() => {
+                    const active = findChild(bar.item, "verticalWorkspaceButton-3")
+                    return active?.showWindows && !active.showLabel
+                })
+                compare(highlight.variant, "primary")
                 compositorState.windows = []
-                tryVerify(() => findChild(bar.item, "verticalWorkspaceButton-3")?.showLabel === true)
+                tryVerify(() => {
+                    const active = findChild(bar.item, "verticalWorkspaceButton-3")
+                    return active && !active.showWindows && active.showLabel
+                })
+                compare(bar.item.activeWorkspaceButton.iconText, thirdWorkspace.name)
+                compare(bar.item.activeWorkspaceButton.foregroundColor, Styling.srItem("primary", Colors))
+                compare(highlight.variant, "primary")
                 thirdWorkspace.active = false
                 testWorkspace.active = true
                 // Changing the visible workspace set can recreate delegates.
                 tryVerify(() => Qt.colorEqual(
                     findChild(bar.item, "verticalWorkspaceButton-3")?.foregroundColor ?? "transparent",
-                    Colors.overBackground))
+                    Colors.overSurfaceVariant))
                 testWindow.workspaceId = "1"
                 console.log("BAR_WORKSPACE_OCCUPANCY_PASSED")
             }
@@ -312,6 +498,9 @@ ShellRoot {
                 }
                 const sound = findChild(audio, "verticalSoundControl")
                 const mic = findChild(audio, "verticalMicControl")
+                const audioMeters = gauges(audio, [])
+                compare(audioMeters[0].progressColor, Styling.srItem("overprimary", Colors))
+                compare(audioMeters[1].progressColor, Colors.secondary)
                 const soundHover = component(sound, "HoverTint")
                 const micHover = component(mic, "HoverTint")
                 function snapshotAudio(state) {
@@ -347,6 +536,8 @@ ShellRoot {
                 compare(clock.menuOpen, true)
                 compare(sound.selected, true)
                 compare(mic.selected, false)
+                compare(sound.foregroundColor, Styling.srItem("primary", Colors))
+                compare(audioMeters[0].progressColor, sound.foregroundColor)
                 snapshotAudio("speaker-selected")
                 function tab(mode) { return findChild(bar.item, "audioStatusTab-" + mode) }
                 const selector = findChild(bar.item, "audioStatusSelector")
@@ -1020,6 +1211,26 @@ class BarTextRuntimeTests(unittest.TestCase):
                 stub = binaries / command
                 stub.write_text("#!/bin/sh\nexit 0\n")
                 stub.chmod(0o755)
+            codex = binaries / "codex"
+            codex.write_text("""#!/usr/bin/python3
+import json
+import sys
+import time
+for line in sys.stdin:
+    request = json.loads(line)
+    if request["method"] == "initialize":
+        print('{"id":1,"result":{}}', flush=True)
+    if request["method"] == "account/rateLimits/read":
+        now = int(time.time())
+        accounts = {
+            name: {"primary": {"usedPercent": used, "windowDurationMins": 300, "resetsAt": now + 7440},
+                   "secondary": {"usedPercent": 10, "windowDurationMins": 10080, "resetsAt": now + 518400}}
+            for name, used in (("Codex 1", 42), ("Codex 2", 7), ("Codex 3", 12))
+        }
+        del accounts["Codex 3"]["primary"]
+        print(json.dumps({"id": 2, "result": {"rateLimitsByLimitId": accounts}}), flush=True)
+""")
+            codex.chmod(0o755)
             profile_state = fixture / "power-profile.json"
             profile_state.write_text(json.dumps({"current": "performance", "lastRead": "", "writes": []}))
             profiles = binaries / "powerprofilesctl"
@@ -1098,6 +1309,7 @@ else:
             self.assertEqual(result.returncode, 0, output)
             self.assertIn("BAR_CONTEXT_TEXT_RUNTIME_FINISHED", output, output)
             self.assertIn("BAR_PIN_IPC_PASSED", output, output)
+            self.assertIn("BAR_AGENT_USAGE_LAYOUTS_PASSED", output, output)
             self.assertIn("BAR_DEVICE_STATUS_PASSED", output, output)
             self.assertIn("BAR_DROPLETS_AUDIO_PASSED", output, output)
             self.assertIn("BAR_DASHBOARD_RETURN_PASSED", output, output)
@@ -1109,6 +1321,7 @@ else:
             self.assertIn("BAR_DISPLAY_CONTROL_PASSED", output, output)
             self.assertIn("BAR_WEATHER_SECTION_PASSED", output, output)
             self.assertIn("BAR_WORKSPACE_INITIALIZATION_PASSED", output, output)
+            self.assertIn("BAR_HORIZONTAL_WORKSPACE_OCCUPANCY_PASSED", output, output)
             self.assertIn("BAR_WORKSPACE_OCCUPANCY_PASSED", output, output)
             for layout in ("island", "pills"):
                 self.assertIn("BAR_CONTEXT_TEXT_PASSED_" + layout, output, output)

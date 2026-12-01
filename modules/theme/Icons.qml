@@ -62,6 +62,7 @@ Singleton {
     readonly property string popOpen: ""
     readonly property string hand: ""
     readonly property string handGrab: ""
+    readonly property string gauge: "\uE628"
     readonly property string heartbeat: ""
     readonly property string cpu: ""
     readonly property string gpu: ""

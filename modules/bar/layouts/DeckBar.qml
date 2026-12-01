@@ -43,6 +43,7 @@ Item {
         case "tray": return trayButton;
         case "today": return clockButton;
         case "power": return powerButton;
+        case "usage": return usageButton;
         default: return null;
         }
     }
@@ -67,7 +68,7 @@ Item {
             : ["resources", "system-monitor"].includes(mode) ? "stats"
             : mode === "powermenu" ? "power" : mode;
         const tab = mode === "bluetooth" ? "bluetooth" : "wifi";
-        if (!["controls", "connections", "battery", "today", "alerts", "tray", "power", "wallpapers", "stats"].includes(page)) return;
+        if (!["controls", "connections", "battery", "today", "alerts", "tray", "power", "wallpapers", "stats", "usage"].includes(page)) return;
         if (desk.isOpen && desk.mode === page && (page !== "connections" || desk.tab === tab)) desk.close();
         else {
             desk.tab = tab;
@@ -221,6 +222,17 @@ Item {
                     description: "Background apps"
                     selected: desk.isOpen && desk.mode === "tray"
                     onClicked: root.openControlMenu("tray")
+                }
+                DeckAction {
+                    id: usageButton
+                    objectName: "agentUsageButton"
+                    visible: AgentUsage.enabled
+                    enabled: root.reveal
+                    glyph: Icons.gauge
+                    label: root.compact ? "" : AgentUsage.badgeText
+                    selected: desk.isOpen && desk.mode === "usage"
+                    description: AgentUsage.description
+                    onClicked: root.openControlMenu("usage")
                 }
                 DeckAction {
                     id: powerButton

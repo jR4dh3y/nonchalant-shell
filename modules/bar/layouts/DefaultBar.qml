@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.config
+import qs.modules.bar.agentusage
 import qs.modules.bar.clock
 import qs.modules.bar.systray
 import qs.modules.bar.workspaces
@@ -33,6 +34,7 @@ Item {
     property alias barHitbox: hitbox
     readonly property alias timerInputActive: clock.timeToolsOpen
     readonly property alias dashboardInputActive: clock.menuOpen
+    readonly property alias popupInputActive: usageButton.popupOpen
     readonly property alias dashboardHitbox: clock.dashboardHitbox
 
     Item {
@@ -140,6 +142,15 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         height: 36
                         spacing: 4
+
+                        AgentUsageButton {
+                            id: usageButton
+                            standalone: true
+                            filled: true
+                            enabled: root.reveal
+                            controlSize: parent.height
+                            edgeItem: bar
+                        }
 
                         AudioFormatBadge {
                             enableShadow: root.shadowsEnabled
