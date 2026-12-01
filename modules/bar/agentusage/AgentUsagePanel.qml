@@ -150,7 +150,9 @@ FocusScope {
                                             providerLabel: provider.modelData.label
                                             windowLabel: slot.heading
                                             pinned: AgentUsage.preferred === provider.modelData.key
-                                            pinnable: provider.modelData.key !== "proxy" || provider.modelData.used >= 0
+                                            // A pinned meter stays pinnable so it can always be unpinned.
+                                            pinnable: AgentUsage.preferred === provider.modelData.key
+                                                || provider.modelData.key !== "proxy" || provider.modelData.used >= 0
                                             onPinToggleRequested: root.togglePin(provider.modelData.key)
                                             onActiveFocusChanged: if (activeFocus) root.ensureVisible(this)
                                         }
