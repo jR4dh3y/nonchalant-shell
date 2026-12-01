@@ -89,6 +89,13 @@ PanelWindow {
         function onDisplayedWallpaperChanged(): void { wallpaper.syncPresentation(); }
     }
 
+    // Apply is the user's retry: a failed palette job keeps its request,
+    // so reapplying the same override must bump the job's revision.
+    function retryFailedColors(): void {
+        if (outputColors.failed)
+            outputColors.refresh();
+    }
+
     function registerWithManager(): void {
         if (registeredManager === manager)
             return;

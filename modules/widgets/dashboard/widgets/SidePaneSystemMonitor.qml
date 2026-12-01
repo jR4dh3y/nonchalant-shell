@@ -9,7 +9,7 @@ import qs.config
 
 // System monitor for the vertical-bar dashboard side pane. Every metric is the
 // same tile (icon, name, value, detail, bar) in a two-column grid that fills
-// the pane, so nothing scrolls and no row looks different from the others.
+// the pane. Tiles keep their content height; extra disks or GPUs scroll.
 Item {
     id: root
     readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
@@ -121,108 +121,123 @@ Item {
         };
     }
 
-    GridLayout {
+    Flickable {
+        id: scroller
+        objectName: "sidePaneMonitorScroller"
         anchors.fill: parent
         anchors.margins: root.gap
-        columns: 2
-        rowSpacing: root.gap
-        columnSpacing: root.gap
+        clip: true
+        contentWidth: width
+        contentHeight: grid.height
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
 
-        Repeater {
-            model: root.tileKeys.length
+        GridLayout {
+            id: grid
+            width: scroller.width
+            height: Math.max(scroller.height, implicitHeight)
+            columns: 2
+            rowSpacing: root.gap
+            columnSpacing: root.gap
 
-            StyledRect {
-                id: tile
-                required property int index
-                readonly property var modelData: root.tileData(root.tileKeys[index] ?? "")
-                readonly property string key: root.tileKeys[index] ?? ""
-                // Series identities match the Island/Pills stats panel: memory
-                // secondary, network tertiary, the rest primary. 90% load is error.
-                readonly property string seriesVariant: key === "ram" ? "secondary" : (key === "net" ? "tertiary" : "primary")
+            Repeater {
+                model: root.tileKeys.length
 
-                // An odd last tile spans both columns so the grid stays full.
-                readonly property bool spansRow: index === root.tileKeys.length - 1 && root.tileKeys.length % 2 === 1
+                StyledRect {
+                    id: tile
+                    required property int index
+                    readonly property var modelData: root.tileData(root.tileKeys[index] ?? "")
+                    readonly property string key: root.tileKeys[index] ?? ""
+                    // Series identities match the Island/Pills stats panel: memory
+                    // secondary, network tertiary, the rest primary. 90% load is error.
+                    readonly property string seriesVariant: key === "ram" ? "secondary" : (key === "net" ? "tertiary" : "primary")
 
-                Layout.columnSpan: spansRow ? 2 : 1
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                // Equal preferred sizes make every row and column the same size.
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: 1
-                variant: "internalbg"
-                radius: Styling.radius(2)
-                clip: true
+                    // An odd last tile spans both columns so the grid stays full.
+                    readonly property bool spansRow: index === root.tileKeys.length - 1 && root.tileKeys.length % 2 === 1
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 4
+                    Layout.columnSpan: spansRow ? 2 : 1
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    // Equal preferred sizes make every row and column the same size.
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 1
+                    Layout.minimumHeight: tileContent.implicitHeight + tileContent.anchors.margins * 2
+                    variant: "internalbg"
+                    radius: Styling.radius(2)
+                    clip: true
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
+                    ColumnLayout {
+                        id: tileContent
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 4
 
-                        StyledRect {
-                            implicitWidth: 24
-                            implicitHeight: 24
-                            radius: Styling.scaledRadius(12)
-                            variant: tile.seriesVariant
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            StyledRect {
+                                implicitWidth: 24
+                                implicitHeight: 24
+                                radius: Styling.scaledRadius(12)
+                                variant: tile.seriesVariant
+
+                                StyledText {
+                                    anchors.centerIn: parent
+                                    text: tile.modelData.icon
+                                    font.family: Icons.font
+                                    font.pixelSize: 12
+                                    color: Styling.srItem(tile.seriesVariant, root.shellPalette)
+                                }
+                            }
 
                             StyledText {
-                                anchors.centerIn: parent
-                                text: tile.modelData.icon
-                                font.family: Icons.font
-                                font.pixelSize: 12
-                                color: Styling.srItem(tile.seriesVariant, root.shellPalette)
+                                Layout.fillWidth: true
+                                text: tile.modelData.title
+                                font.pixelSize: Styling.fontSize(-1)
+                                font.bold: true
+                                elide: Text.ElideRight
                             }
+                        }
+
+                        Item {
+                            Layout.fillHeight: true
+                        }
+
+                        StyledText {
+                            text: tile.modelData.value
+                            font.family: Config.theme.monoFont
+                            font.pixelSize: Styling.fontSize(3)
+                            font.bold: true
                         }
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: tile.modelData.title
-                            font.pixelSize: Styling.fontSize(-1)
-                            font.bold: true
+                            text: tile.modelData.detail
+                            font.family: Config.theme.monoFont
+                            font.pixelSize: Styling.fontSize(-3)
+                            color: root.shellPalette.overSurfaceVariant
                             elide: Text.ElideRight
                         }
-                    }
-
-                    Item {
-                        Layout.fillHeight: true
-                    }
-
-                    StyledText {
-                        text: tile.modelData.value
-                        font.family: Config.theme.monoFont
-                        font.pixelSize: Styling.fontSize(3)
-                        font.bold: true
-                    }
-
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: tile.modelData.detail
-                        font.family: Config.theme.monoFont
-                        font.pixelSize: Styling.fontSize(-3)
-                        color: root.shellPalette.overSurfaceVariant
-                        elide: Text.ElideRight
-                    }
-
-                    StyledRect {
-                        id: track
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 4
-                        Layout.topMargin: 2
-                        radius: Styling.scaledRadius(2)
-                        variant: "common"
-                        clip: true
 
                         StyledRect {
-                            height: parent.height
-                            width: track.width * Math.max(0, Math.min(1, tile.modelData.fraction))
+                            id: track
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 4
+                            Layout.topMargin: 2
                             radius: Styling.scaledRadius(2)
-                            variant: tile.key !== "net" && tile.modelData.fraction >= 0.9 ? "error" : tile.seriesVariant
+                            variant: "common"
+                            clip: true
 
-                            Behavior on width {
-                                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                            StyledRect {
+                                height: parent.height
+                                width: track.width * Math.max(0, Math.min(1, tile.modelData.fraction))
+                                radius: Styling.scaledRadius(2)
+                                variant: tile.key !== "net" && tile.modelData.fraction >= 0.9 ? "error" : tile.seriesVariant
+
+                                Behavior on width {
+                                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                                }
                             }
                         }
                     }

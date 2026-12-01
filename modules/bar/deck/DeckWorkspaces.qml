@@ -62,10 +62,10 @@ Item {
                     readonly property string number: String(workspace?.idx ?? "")
                     readonly property string displayName: workspace?.isNamed ? workspace.name : number
                     objectName: "deckWorkspace-" + modelData
-                    width: selected && windowCount === 0 ? Math.max(root.unit, implicitWidth + Styling.fontSize(0) / 2) : root.unit
+                    width: selected ? Math.max(root.unit, implicitWidth + Styling.fontSize(0) / 2) : root.unit
                     height: root.unit
                     padding: 0
-                    label: selected ? (windowCount > 0 ? "" : displayName) : number
+                    label: selected ? displayName : number
                     labelAlignment: Text.AlignHCenter
                     selected: workspace?.active ?? false
                     accent: true
