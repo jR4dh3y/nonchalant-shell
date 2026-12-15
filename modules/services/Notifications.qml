@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.config
+import "./notification_history.js" as NotificationHistory
 
 Singleton {
     id: root
@@ -256,6 +257,41 @@ Singleton {
             root.idOffset = 0;
         }
         rebuildGroups();
+        pruneHistory();
+    }
+
+    // Boot time, so reboot requests from before this boot can be dropped.
+    property real bootTimeMs: 0
+
+    Process {
+        id: bootTimeProcess
+        command: ["awk", "/^btime/ { print $2 }", "/proc/stat"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const seconds = parseInt(text.trim());
+                if (seconds > 0) {
+                    root.bootTimeMs = seconds * 1000;
+                    root.pruneHistory();
+                }
+            }
+        }
+    }
+
+    // Drop history that no longer needs attention: too old, superseded by a
+    // newer update, or a reboot request the last reboot already answered.
+    function pruneHistory() {
+        const ids = NotificationHistory.staleIds(root.list, Date.now(), root.bootTimeMs);
+        if (ids.length > 0)
+            root.discardNotifications(ids);
+    }
+
+    // Let entries age out while the shell keeps running.
+    Timer {
+        interval: 60 * 60 * 1000
+        running: true
+        repeat: true
+        onTriggered: root.pruneHistory()
     }
 
     onListChanged: {
@@ -364,6 +400,7 @@ Singleton {
             Qt.callLater(() => {
                 root.list = [...root.list, newNotifObject];
                 saveNotifications();
+                pruneHistory();
             });
 
             // Queue transient notification data for interested views.
@@ -422,6 +459,7 @@ Singleton {
 
         root.list = [...root.list, newNotifObject];
         saveNotifications();
+        pruneHistory();
         root.notify(newNotifObject);
         return newNotifObject;
     }
