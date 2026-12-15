@@ -117,6 +117,23 @@ Singleton {
             property var reject
             property string buffer: ""
             property string errorBuffer: ""
+            property int timeoutMs: 0
+            property bool settled: false
+
+            // Kill a command that outlives its deadline, so a hung
+            // bluetoothctl can never hold a busy flag forever.
+            property Timer deadline: Timer {
+                interval: internalProc.timeoutMs
+                running: internalProc.timeoutMs > 0
+                repeat: false
+                onTriggered: {
+                    if (internalProc.settled)
+                        return;
+                    internalProc.settled = true;
+                    internalProc.reject(`Timed out after ${internalProc.timeoutMs / 1000}s`);
+                    internalProc.running = false;
+                }
+            }
             
             stdout: SplitParser {
                 onRead: data => internalProc.buffer += data + "\n"
@@ -127,20 +144,25 @@ Singleton {
             }
             
             onExited: (exitCode, exitStatus) => {
-                if (exitCode === 0) resolve(buffer.trim());
-                else reject(errorBuffer.trim() || `Process exited with code ${exitCode}`);
+                if (!settled) {
+                    settled = true;
+                    if (exitCode === 0) resolve(buffer.trim());
+                    else reject(errorBuffer.trim() || `Process exited with code ${exitCode}`);
+                }
                 destroy();
             }
         }
     }
 
-    function runAsync(command, environment = {}) {
+    // timeoutMs > 0 kills the command and rejects once it runs that long.
+    function runAsync(command, environment = {}, timeoutMs = 0) {
         return new Promise((resolve, reject) => {
             const proc = asyncProcessComp.createObject(root, {
                 command: command,
                 environment: environment,
                 resolve: resolve,
-                reject: reject
+                reject: reject,
+                timeoutMs: timeoutMs
             });
             proc.running = true;
         });
@@ -188,9 +210,13 @@ Singleton {
         }
     }
 
+    // `bluetoothctl connect` can wait forever on a device that half-connects
+    // or on an adapter that powers off mid-call, so give it a deadline.
+    readonly property int connectTimeoutMs: 30000
+
     function connectDevice(address: string) {
         isUpdating = true;
-        return runAsync(["bluetoothctl", "connect", address]).finally(() => {
+        return runAsync(["bluetoothctl", "connect", address], {}, connectTimeoutMs).finally(() => {
             updateDevices();
             isUpdating = false;
         });
@@ -317,9 +343,13 @@ Singleton {
                     root.connectedDevices = 0;
                     root.firstConnectedDeviceName = "";
                     root.stopDiscovery();
+                    // Powering off cancels any connect in flight.
                     for (let i = 0; i < root.devices.length; i++) {
                         const dev = root.devices[i];
-                        if (dev) dev.connected = false;
+                        if (dev) {
+                            dev.connected = false;
+                            dev.connecting = false;
+                        }
                     }
                     root.updateFriendlyList();
                     return;
@@ -351,6 +381,10 @@ Singleton {
                         }
                         existing.connected = data.connected;
                         existing.paired = data.paired;
+                        // BlueZ says it's connected: the attempt is over even
+                        // if bluetoothctl hasn't returned yet.
+                        if (data.connected)
+                            existing.connecting = false;
                         if (data.connected && existing.battery < 0) {
                             root.queueInfoUpdate(existing);
                         }
