@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.modules.components
 import qs.modules.services
+import qs.modules.notifications
 import qs.modules.theme
 import "../../notifications/notification_utils.js" as NotificationUtils
 
@@ -24,6 +25,8 @@ ColumnLayout {
         return icon.startsWith("/") ? "file://" + icon : icon.includes("://") ? icon : Quickshell.iconPath(icon, true);
     }
     SystemClock { id: clock; precision: SystemClock.Minutes }
+
+    NotificationClear { id: clearMotion; targetItem: list }
 
     DeckCard {
         objectName: "deckInboxHeader"
@@ -53,8 +56,8 @@ ColumnLayout {
                 kind: DeckAction.Icon
                 glyph: Icons.trash
                 description: "Clear all notifications"
-                enabled: Notifications.list.length > 0
-                onClicked: Notifications.discardAllNotifications()
+                enabled: Notifications.list.length > 0 && !clearMotion.running
+                onClicked: clearMotion.clear()
             }
         }
     }
@@ -71,7 +74,7 @@ ColumnLayout {
             width: list.availableWidth
             spacing: Styling.fontSize(0) * 0.5
             Repeater {
-                model: Notifications.list.slice().reverse()
+                model: ScriptModel { values: Notifications.list.slice().reverse() }
                 DeckCard {
                     id: notice
                     required property Notifications.Notif modelData

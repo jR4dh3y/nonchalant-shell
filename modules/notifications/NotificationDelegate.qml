@@ -36,8 +36,6 @@ Item {
     property bool multipleNotifications: notifications.length > 1
     property bool isValid: latestNotification && (latestNotification.summary || latestNotification.body)
 
-    signal destroyRequested
-
     implicitHeight: mainNotificationColumn.implicitHeight
 
     function destroyWithAnimation() {
@@ -46,9 +44,7 @@ Item {
 
     NotificationAnimation {
         id: notificationAnimation
-        targetItem: background
-        dismissOvershoot: 20
-        parentWidth: root.width
+        targetItem: mainNotificationColumn
 
         onDestroyFinished: {
             if (root.notifications.length > 0) {
@@ -66,10 +62,11 @@ Item {
         anchors.fill: root
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
 
-        onPressed: mouse => {
-            if (mouse.button === Qt.MiddleButton) {
+        onClicked: mouse => {
+            if (mouse.button === Qt.MiddleButton)
                 root.destroyWithAnimation();
-            }
+            else if (root.latestNotification && !root.latestNotification.isCached)
+                Notifications.attemptInvokeAction(root.latestNotification.id, "default");
         }
     }
 
@@ -234,7 +231,7 @@ Item {
                                 wrapMode: onlyNotification ? Text.Wrap : Text.NoWrap
                                 maximumLineCount: onlyNotification ? 3 : 1
                                 elide: Text.ElideRight
-                                visible: onlyNotification || text !== ""
+                                visible: text !== ""
                             }
                         }
                     }
@@ -466,8 +463,7 @@ Item {
 
                         onClicked: {
                             if (latestNotification) {
-                                Notifications.attemptInvokeAction(latestNotification.id, modelData.identifier, false);
-                                root.destroyRequested();
+                                Notifications.attemptInvokeAction(latestNotification.id, modelData.identifier);
                             }
                         }
                     }
