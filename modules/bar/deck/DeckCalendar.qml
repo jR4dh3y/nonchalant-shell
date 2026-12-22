@@ -6,8 +6,10 @@ import qs.modules.services
 import qs.modules.components
 import qs.modules.theme
 
-ColumnLayout {
+GridLayout {
     id: root
+    readonly property bool stacked: width < Styling.fontSize(0) * 33
+    columns: stacked ? 1 : 2
     readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
     objectName: "deckCalendar"
     required property date today
@@ -19,7 +21,8 @@ ColumnLayout {
     readonly property int rowCount: Math.ceil((leadingDays + daysInMonth) / 7)
     readonly property bool showingToday: month.getMonth() === today.getMonth() && month.getFullYear() === today.getFullYear()
     readonly property int todayIndex: showingToday ? leadingDays + today.getDate() - 1 : -1
-    spacing: Styling.fontSize(0) * 0.5
+    columnSpacing: Styling.fontSize(0) * 0.5
+    rowSpacing: columnSpacing
 
     function isoWeek(date: date): int {
         const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -28,18 +31,24 @@ ColumnLayout {
         return 1 + Math.round(((target - firstThursday) / 86400000 - 3 + (firstThursday.getDay() + 6) % 7) / 7);
     }
 
-    RowLayout {
+    GridLayout {
         Layout.fillWidth: true
-        spacing: root.spacing
+        Layout.fillHeight: !root.stacked
+        Layout.preferredWidth: root.stacked ? root.width : root.width * 0.36
+        Layout.preferredHeight: root.stacked ? root.height * 0.29 : -1
+        columns: root.stacked ? 2 : 1
+        columnSpacing: root.columnSpacing
+        rowSpacing: columnSpacing
         DeckCard {
             objectName: "deckTodayDate"
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.fillHeight: root.stacked
             Layout.preferredWidth: 1
+            Layout.preferredHeight: root.height * 0.22
             order: 0
             RowLayout {
                 Layout.fillWidth: true
-                spacing: root.spacing
+                spacing: root.columnSpacing
                 DeckLabel {
                     text: root.today.getDate()
                     color: root.shellPalette.primary
@@ -65,53 +74,17 @@ ColumnLayout {
                 }
             }
         }
-        DeckCard {
-            objectName: "deckTodayWeather"
+        DeckWeather {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredWidth: 1
-            order: 1
-            RowLayout {
-                Layout.fillWidth: true
-                visible: WeatherService.dataAvailable
-                spacing: root.spacing
-                StyledText {
-                    text: WeatherService.weatherSymbol
-                    visible: text !== ""
-                    font.pixelSize: Styling.fontSize(6)
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    DeckLabel {
-                        Layout.fillWidth: true
-                        text: Math.round(WeatherService.currentTemp) + "°" + (root.width >= Styling.fontSize(0) * 28 ? "  " + WeatherService.weatherDescription : "")
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-                    DeckLabel {
-                        Layout.fillWidth: true
-                        text: "↑" + Math.round(WeatherService.maxTemp) + "° ↓" + Math.round(WeatherService.minTemp) + "°"
-                            + (WeatherService.sunset && root.width >= Styling.fontSize(0) * 30 ? " · Sunset " + WeatherService.sunset : "")
-                        color: root.shellPalette.overSurfaceVariant
-                        font.pixelSize: Styling.fontSize(-2)
-                        elide: Text.ElideRight
-                    }
-                }
-            }
-            StyledText {
-                Layout.fillWidth: true
-                visible: !WeatherService.dataAvailable
-                text: WeatherService.isLoading ? "Fetching weather…" : "Weather unavailable"
-                color: root.shellPalette.overSurfaceVariant
-                font.pixelSize: Styling.fontSize(-1)
-                wrapMode: Text.WordWrap
-            }
+            Layout.preferredWidth: root.stacked ? 1.6 : 1
+            compact: root.stacked
         }
     }
 
     DeckCard {
         objectName: "deckMonth"
+        Layout.preferredWidth: root.stacked ? root.width : root.width * 0.64
         Layout.fillWidth: true
         Layout.fillHeight: true
         order: 1
@@ -171,8 +144,11 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: Styling.fontSize(0) * 1.6
+                Layout.preferredHeight: 1
                 StyledRect {
-                    anchors.fill: parent
+                    anchors.centerIn: parent
+                    width: parent.width
+                    height: Math.min(parent.height, width / 7)
                     visible: week.current
                     variant: "internalbg"
                     radius: Styling.pillRadius(height)
@@ -199,8 +175,7 @@ ColumnLayout {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width, parent.height) * 0.92
                                 height: width
-                                // Today matches the dashboard calendar: primaryContainer.
-                                variant: "primarycontainer"
+                                variant: "primary"
                                 radius: Styling.pillRadius(width)
                                 enableBorder: false
                                 visible: day.current
@@ -208,7 +183,8 @@ ColumnLayout {
                             DeckLabel {
                                 anchors.centerIn: parent
                                 text: day.shownNumber
-                                color: day.current ? Styling.srItem("primarycontainer", root.shellPalette) : day.inMonth ? root.shellPalette.overBackground : root.shellPalette.overSurfaceVariant
+                                color: day.current ? Styling.srItem("primary", root.shellPalette) : day.inMonth ? root.shellPalette.overBackground : root.shellPalette.overSurfaceVariant
+                                opacity: day.inMonth ? 1 : 0.45
                                 font.weight: day.current || day.inMonth ? Font.DemiBold : Font.Normal
                                 font.pixelSize: Styling.fontSize(-2)
                             }

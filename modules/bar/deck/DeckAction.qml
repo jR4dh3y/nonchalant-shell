@@ -28,6 +28,7 @@ Button {
     property bool destructive: false
     wheelEnabled: false
     property bool centerContents: false
+    property bool framed: false
     property string imageSource: ""
     property int textElide: Text.ElideRight
     property real maximumLabelWidth: Styling.fontSize(0) * 14
@@ -56,8 +57,8 @@ Button {
 
     background: StyledRect {
         id: surface
-        variant: root.filled ? (root.destructive ? "errorcontainer" : "primary") : root.symbolTile ? "pane" : "focus"
-        radius: root.kind === DeckAction.Icon ? Styling.pillRadius(height) : Styling.radius(root.symbolTile ? -2 : -6)
+        variant: root.filled ? (root.destructive ? "errorcontainer" : "primary") : root.symbolTile || root.framed ? "pane" : "focus"
+        radius: root.kind === DeckAction.Icon ? Styling.pillRadius(height) : Styling.radius(root.symbolTile || root.framed ? -2 : -6)
         enableBorder: root.visualFocus
         backgroundOpacity: root.kind === DeckAction.Tab && root.selected ? 0
             : root.selected || root.visualFocus || root.kind === DeckAction.Action || root.symbolTile ? 1 : 0
@@ -110,7 +111,7 @@ Button {
                 Layout.fillWidth: true
                 Layout.maximumWidth: root.maximumLabelWidth
                 elide: root.textElide
-                font.pixelSize: Styling.fontSize(root.quiet || (root.tile && !root.symbolTile) ? -3 : -1)
+                font.pixelSize: Styling.fontSize(root.framed ? 0 : root.quiet || (root.tile && !root.symbolTile) ? -3 : -1)
                 font.weight: root.selected ? Font.DemiBold : Font.Medium
                 color: root.ink
                 horizontalAlignment: root.labelAlignment

@@ -92,6 +92,7 @@ GridLayout {
     component Reading: RowLayout {
         required property string name
         required property string value
+        Layout.fillHeight: true
         Layout.fillWidth: true
         DeckLabel {
             text: parent.name
@@ -119,9 +120,11 @@ GridLayout {
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
         ColumnLayout {
             width: rack.availableWidth
+            height: Math.max(implicitHeight, rack.availableHeight)
             spacing: root.rowSpacing
             DeckCard {
                 Layout.fillWidth: true
+                Layout.fillHeight: true
                 order: 1
                 DeckLabel {
                     Layout.fillWidth: true
@@ -151,6 +154,7 @@ GridLayout {
                     readonly property int temperature: SystemResources.gpuTemps[index] ?? -1
                     objectName: "deckGpu-" + index
                     Layout.fillWidth: true
+                    Layout.fillHeight: true
                     order: 2 + index
                     DeckLabel {
                         Layout.fillWidth: true
@@ -173,6 +177,7 @@ GridLayout {
             }
             DeckCard {
                 Layout.fillWidth: true
+                Layout.fillHeight: true
                 order: 2 + SystemResources.gpuCount
                 Reading { name: "Download"; value: root.rate(SystemResources.networkDownloadSpeed) }
                 Reading { name: "Upload"; value: root.rate(SystemResources.networkUploadSpeed) }

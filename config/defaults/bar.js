@@ -3,6 +3,7 @@
 var data = {
     "position": "top",
     "style": "default", // default | island | pills | left | deck
+    "deckIconsOnly": false,
     "screenList": [],
     "enableFirefoxPlayer": false,
     "lyricsEnabled": true,

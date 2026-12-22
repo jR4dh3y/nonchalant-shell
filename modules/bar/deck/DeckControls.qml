@@ -9,8 +9,7 @@ import qs.modules.components
 import qs.modules.services
 import qs.modules.theme
 
-// Level channels in one card; quick toggles, playback, and output beside them.
-// Pages narrower than the three channels and the rack stack the rack below them.
+// Give the faders a full row when there is no media or device list to browse.
 GridLayout {
     id: root
     readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
@@ -19,23 +18,38 @@ GridLayout {
     required property real pageWidth
     signal menuRequested(string page)
     signal settingsRequested(string page)
-    readonly property bool stacked: pageWidth < Styling.fontSize(0) * 30
+    readonly property bool sparse: !MprisController.activePlayer && Audio.outputDevices.length <= 1
+    readonly property bool stacked: sparse || pageWidth < Styling.fontSize(0) * 30
     columns: stacked ? 1 : 2
     rowSpacing: Styling.fontSize(0) * 0.5
     columnSpacing: rowSpacing
 
-    DeckCard {
+    component LevelCard: DeckCard {
+        Layout.fillWidth: root.stacked
+        Layout.preferredWidth: Styling.fontSize(0) * 5.4
+        Layout.fillHeight: true
+        padding: root.columnSpacing
+        default property alias channel: slot.data
+
+        Item {
+            id: slot
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+    }
+
+    RowLayout {
         objectName: "deckChannels"
         Layout.fillWidth: root.stacked
-        Layout.fillHeight: !root.stacked
-        order: 0
-        RowLayout {
-            Layout.fillHeight: true
-            spacing: Styling.fontSize(0) * 0.25
+        Layout.fillHeight: true
+        spacing: root.columnSpacing
+        LevelCard {
+            objectName: "deckOutputCard"
+            order: 0
             DeckChannel {
                 objectName: "deckOutput"
-                Layout.fillHeight: true
-                Layout.preferredWidth: Styling.fontSize(0) * 4.4
+                anchors.centerIn: parent
+                height: parent.height
                 muteCapable: true
                 label: "Output"
                 glyph: Audio.sink?.audio?.muted ? Icons.speakerSlash : Icons.speakerHigh
@@ -45,11 +59,14 @@ GridLayout {
                 onMuteRequested: Audio.toggleMute()
                 onEdited: value => Audio.setVolume(value)
             }
+        }
+        LevelCard {
+            order: 1
             DeckChannel {
                 objectName: "deckInput"
                 levelColor: root.shellPalette.secondary
-                Layout.fillHeight: true
-                Layout.preferredWidth: Styling.fontSize(0) * 4.4
+                anchors.centerIn: parent
+                height: parent.height
                 muteCapable: true
                 label: "Mic"
                 glyph: Audio.source?.audio?.muted ? Icons.micSlash : Icons.mic
@@ -59,15 +76,19 @@ GridLayout {
                 onMuteRequested: Audio.toggleMicMute()
                 onEdited: value => Audio.setMicVolume(value)
             }
+        }
+        LevelCard {
+            order: 2
+            visible: display.available
             DeckChannel {
                 objectName: "deckDisplay"
-                Layout.fillHeight: true
-                Layout.preferredWidth: Styling.fontSize(0) * 4.4
+                anchors.centerIn: parent
+                height: parent.height
                 label: "Display"
                 glyph: Icons.sun
                 value: Brightness.getMonitorForScreen(root.screen)?.brightness ?? 0
                 available: Brightness.getMonitorForScreen(root.screen)?.ready ?? false
-                visible: available
+                id: display
                 onEdited: value => Brightness.setBrightnessForScreen(root.screen, value)
             }
         }
@@ -76,7 +97,7 @@ GridLayout {
     ColumnLayout {
         objectName: "deckRack"
         Layout.fillWidth: true
-        Layout.fillHeight: true
+        Layout.fillHeight: !root.sparse
         spacing: Styling.fontSize(0) * 0.5
 
         DeckCard {
@@ -85,7 +106,7 @@ GridLayout {
             order: 1
             GridLayout {
                 Layout.fillWidth: true
-                columns: 2
+                columns: root.sparse && root.pageWidth >= Styling.fontSize(0) * 30 ? 4 : 2
                 uniformCellWidths: true
                 rowSpacing: Styling.fontSize(0) * 0.4
                 columnSpacing: rowSpacing
@@ -173,7 +194,7 @@ GridLayout {
             objectName: "deckDeviceSection"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.maximumHeight: outputs.implicitHeight + padding * 2
+            Layout.maximumHeight: Math.max(outputs.implicitHeight, Styling.fontSize(0) * 2) + padding * 2
             order: 3
             RowLayout {
                 Layout.fillWidth: true
@@ -225,6 +246,6 @@ GridLayout {
                 }
             }
         }
-        Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
+        Item { visible: !root.sparse; Layout.fillHeight: true; Layout.preferredHeight: 0 }
     }
 }

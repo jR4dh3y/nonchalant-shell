@@ -13,6 +13,7 @@ ClippingRectangle {
 
     // Configurable properties
     property bool showDebugControls: true
+    property bool sceneOnly: false
     
     // GPU optimization: animations only run when this widget is actually visible to user
     // Parent components (popups, loaders) should bind this to their open/visible state
@@ -182,6 +183,7 @@ ClippingRectangle {
     // Sun rays during clear day - follows celestialBody position
     Item {
         id: sunRaysEffect
+        scale: root.sceneOnly ? 0.48 : 1
 
         // Follow the visual position of celestialBody (after animation)
         x: celestialBody.x + celestialBody.width / 2
@@ -731,6 +733,7 @@ ClippingRectangle {
         // The arc path (upper half of ellipse only) with gradient
         Canvas {
             id: arcCanvas
+            visible: !root.sceneOnly
             anchors.fill: parent
 
             // Arc color based on time of day
@@ -802,7 +805,7 @@ ClippingRectangle {
             property real posY: arcContainer.arcCenterY - arcContainer.arcHeight * Math.sin(angle) - height / 2
 
             x: posX
-            y: posY
+            y: root.sceneOnly ? arcContainer.height * (0.59 - 0.16 * Math.sin(angle)) - height / 2 : posY
 
             Behavior on x {
                 NumberAnimation {
@@ -873,6 +876,7 @@ ClippingRectangle {
     // Temperature (top left)
     Item {
         id: tempContainer
+        visible: !root.sceneOnly
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.margins: 12
@@ -908,6 +912,7 @@ ClippingRectangle {
     // Weather description (top right)
     Text {
         id: descText
+        visible: !root.sceneOnly
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 12

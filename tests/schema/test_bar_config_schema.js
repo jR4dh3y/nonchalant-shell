@@ -91,6 +91,12 @@ test("Deck style survives validation and a full config round trip at either edge
     }
 });
 
+test("Deck shows sidebar names by default and preserves icons-only mode", () => {
+    assert.strictEqual(validator.validate({}, barDefaults.data).deckIconsOnly, false);
+    const icons = validator.validate({style: "deck", deckIconsOnly: true}, barDefaults.data);
+    assert.strictEqual(icons.deckIconsOnly, true);
+});
+
 test("Agent Usage defaults to off and its provider preferences survive validation", () => {
     const defaults = validator.validate({}, barDefaults.data);
     assert.strictEqual(defaults.agentUsage.enabled, false);

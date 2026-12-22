@@ -240,7 +240,15 @@ ShellRoot {
                 const indicator = item("deckRailIndicator")
                 tryVerify(() => Math.abs(indicator.y - item("deckPage-today").y) < 1, 2000, "rail indicator settles on the selected page")
                 check(item("deckTodayDate").height < drawer.height / 3, "date stays compact")
-                check(item("deckMonth").width > drawer.pageWidth * 0.95, "calendar fills its page")
+                check(item("deckMonth").width < drawer.pageWidth * 0.7, "calendar stays beside the weather")
+                check(item("deckTodayWeather").height > drawer.height / 2, "weather scene has space below the date")
+                const railWidth = drawer.railWidth
+                Config.bar.deckIconsOnly = true
+                tryCompare(item("deckPage-today"), "label", "")
+                check(drawer.railWidth < railWidth, "icon rail frees page width")
+                compare(item("deckPage-today").Accessible.name, "Today")
+                Config.bar.deckIconsOnly = false
+                tryCompare(item("deckPage-today"), "label", "Today")
                 const lastDay = item("deckCalendarDay-" + item("deckCalendar").daysInMonth)
                 check(lastDay.mapToItem(drawer, 0, lastDay.height).y <= drawer.height, "last calendar week is visible")
                 for (const card of ["deckTodayDate", "deckTodayWeather", "deckMonth"])
@@ -504,6 +512,10 @@ ShellRoot {
                     for (const name of ["deckChannels", "deckOutput", "deckInput", "deckDisplay", "deckQuickToggles",
                             "deckToggleWifi", "deckToggleDnd", "deckDeviceSection", "deckOutputDevices"])
                         check(fitsIn(name, "deckPageContent"), name + " stays inside the page at " + width)
+                    const outputCard = item("deckOutputCard")
+                    const outputSlider = item("deckOutput-slider")
+                    const cx = outputSlider.mapToItem(outputCard, outputSlider.width / 2, 0).x
+                    check(Math.abs(cx - outputCard.width / 2) <= 1, "output centered in its card")
                     const channels = item("deckChannels")
                     const rack = item("deckRack")
                     const levels = channels.mapToItem(item("deckPageContent"), 0, 0)

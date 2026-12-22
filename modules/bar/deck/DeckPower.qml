@@ -33,7 +33,10 @@ ColumnLayout {
         if (root.armedAction !== "") { root.armedAction = ""; confirmation.stop(); event.accepted = true; }
         else event.accepted = false;
     }
-    DeckBattery { Layout.fillWidth: true }
+    DeckBattery {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(root.height * 0.28, Styling.fontSize(0) * 8)
+    }
     DeckCard {
         objectName: "deckBatteryProfiles"
         Layout.fillWidth: true
@@ -65,7 +68,9 @@ ColumnLayout {
         objectName: "deckPowerActions"
         Layout.fillWidth: true
         Layout.fillHeight: true
-        columns: width < Styling.fontSize(0) * 27 ? 2 : 3
+        columns: 2
+        flow: GridLayout.TopToBottom
+        rows: 3
         uniformCellWidths: true
         uniformCellHeights: true
         columnSpacing: root.spacing
@@ -80,7 +85,11 @@ ColumnLayout {
                 Layout.fillHeight: true
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
-                kind: DeckAction.Tile
+                kind: DeckAction.Action
+                framed: true
+                rightPadding: selected ? root.spacing * 5 : padding
+                labelAlignment: Text.AlignLeft
+                padding: root.spacing * (root.width < Styling.fontSize(0) * 28 ? 1 : 2)
                 accent: true
                 destructive: modelData === "poweroff"
                 glyph: ({ lock: Icons.lock, suspend: Icons.suspend, hibernate: Icons.hibernate, logout: Icons.logout, reboot: Icons.reboot, poweroff: Icons.shutdown })[modelData]
@@ -91,7 +100,7 @@ ColumnLayout {
                 DeckAction {
                     objectName: actionTile.selected ? "deckPowerCancel" : ""
                     visible: actionTile.selected
-                    anchors.top: parent.top
+                    anchors.verticalCenter: parent.verticalCenter
                     anchors.right: parent.right
                     anchors.margins: root.spacing / 2
                     kind: DeckAction.Icon

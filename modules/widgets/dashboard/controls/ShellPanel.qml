@@ -647,6 +647,13 @@ Item {
                         }
 
                         ToggleRow {
+                            visible: Config.bar?.style === "deck"
+                            label: "Icons only in Deck sidebar"
+                            checked: Config.bar?.deckIconsOnly ?? false
+                            onToggled: value => Config.bar.deckIconsOnly = value
+                        }
+
+                        ToggleRow {
                             label: "Use 12h Format"
                             checked: Config.bar.use12hFormat ?? false
                             onToggled: value => {

@@ -30,7 +30,7 @@ FocusScope {
         .concat(AgentUsage.enabled ? ["usage"] : [], ["stats", "wallpapers", "power"])
     readonly property real preferredWidth: em * 52
     readonly property real preferredHeight: em * 31
-    readonly property bool compactRail: width < em * 40
+    readonly property bool compactRail: (Config.bar?.deckIconsOnly ?? false) || width < em * 40
     readonly property real railWidth: compactRail ? em * 3.4 : em * 10.5
     readonly property real pageWidth: width - gap * 3 - railWidth
 
