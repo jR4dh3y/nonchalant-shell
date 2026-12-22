@@ -9,8 +9,7 @@ import qs.modules.globals
 import qs.modules.services
 import qs.modules.theme
 
-// Deck's popup controller. Dashboard pages share one fixed-size dash with a
-// page rail; Battery and Power are compact bespoke flyouts under their triggers.
+// Every status action targets a page in the same anchored drawer.
 FocusScope {
     id: root
     required property Item bar
@@ -18,7 +17,6 @@ FocusScope {
     property bool isOpen: false
     property string mode: "controls"
     property string tab: ""
-    property Item trigger: null
     property date currentDate: wallClock.date
     // -1 when the new page sits above the old one on the rail, 1 when below.
     property int pageDirection: 0
@@ -28,35 +26,34 @@ FocusScope {
     readonly property bool sampling: isOpen && mode === "stats"
     readonly property real em: Styling.fontSize(0)
     readonly property real gap: em * 0.5
-    readonly property list<string> pages: ["controls", "connections", "today", "alerts", "tray", "wallpapers", "stats"]
-    readonly property bool dash: pages.includes(mode)
-    // Layout follows the dash's target width, not the animated popup width, so pages never reflow mid-transition.
-    readonly property real dashWidth: Math.min(parent.width - em, em * 52)
-    // Narrow outputs keep only the rail's icons so the page keeps enough width for its cards.
-    readonly property bool compactRail: dashWidth < em * 40
+    readonly property list<string> pages: ["controls", "connections", "today", "alerts", "tray"]
+        .concat(Battery.available ? ["battery"] : [], AgentUsage.enabled ? ["usage"] : [], ["stats", "wallpapers", "power"])
+    readonly property real preferredWidth: em * 52
+    readonly property real preferredHeight: em * 31
+    readonly property bool compactRail: width < em * 40
     readonly property real railWidth: compactRail ? em * 3.4 : em * 10.5
-    readonly property real pageWidth: dashWidth - gap * 3 - railWidth
-    readonly property real preferredWidth: dash ? em * 52 : em * (mode === "usage" ? 33 : (mode === "battery" ? 22 : 21))
-    readonly property real preferredHeight: dash ? em * 31
-        : mode === "usage" ? ((pageLoader.item as AgentUsagePanel)?.implicitHeight ?? em * 6) + gap * 2
-        : mode === "battery" ? em * (10.5 + (PowerProfile.availableProfiles.length > 0 ? 3.4 + PowerProfile.availableProfiles.length * 2.5 : 0))
-        : em * (19 + (!Battery.available && PowerProfile.availableProfiles.length > 0 ? 3.4 + PowerProfile.availableProfiles.length * 2.5 : 0))
+    readonly property real pageWidth: width - gap * 3 - railWidth
 
     objectName: "deckDrawer"
     width: Math.max(0, Math.min(parent.width - em, preferredWidth))
     height: Math.max(0, Math.min(parent.height - root.bar.totalBarHeight - em * 2, preferredHeight))
-    // The dash stays put while its rail switches pages; flyouts follow their trigger.
-    x: dash ? Math.max(em / 2, parent.width - width - em / 2)
-        : Math.max(em / 2, Math.min(parent.width - width - em / 2, root.bar.popupAnchorX - width / 2))
+    x: Math.max(em / 2, parent.width - width - em / 2)
     y: root.bottomPosition ? parent.height - root.bar.totalBarHeight - height - em / 2 : root.bar.totalBarHeight + em / 2
     visible: progress > 0.001
     z: 1000
 
     function pageLabel(page: string): string {
-        return ({ controls: "Controls", connections: "Network", today: "Today", alerts: "Inbox", tray: "Tray", wallpapers: "Wallpapers", stats: "Resources" })[page] ?? "";
+        return ({ controls: "Controls", connections: "Network", today: "Today", alerts: "Inbox", tray: "Tray", wallpapers: "Wallpapers", stats: "Resources", battery: "Battery", power: "Power", usage: "Usage" })[page] ?? "";
     }
     function pageIcon(page: string): string {
-        return ({ controls: Icons.faders, connections: Icons.wifiHigh, today: Icons.clock, alerts: Icons.bell, tray: Icons.dotsThree, wallpapers: Icons.wallpapers, stats: Icons.cpu })[page] ?? Icons.faders;
+        return ({ controls: Icons.faders, connections: Icons.wifiHigh, today: Icons.clock, alerts: Icons.bell, tray: Icons.dotsThree, wallpapers: Icons.wallpapers, stats: Icons.cpu, battery: Icons.batteryHigh, power: Icons.power, usage: Icons.gauge })[page] ?? Icons.faders;
+    }
+    Connections {
+        target: Battery
+        function onAvailableChanged() {
+            if (!Battery.available && root.mode === "battery" && root.isOpen)
+                root.showPage("power");
+        }
     }
     Connections {
         target: AgentUsage
@@ -80,7 +77,6 @@ FocusScope {
             root.forceActiveFocus();
         });
     }
-    // Rail navigation keeps the trigger that opened the dash.
     function showPage(page: string): void {
         if (page === root.mode) return;
         root.open(page);
@@ -131,9 +127,6 @@ FocusScope {
             easing.type: root.isOpen ? DeckMotion.openEasing : DeckMotion.closeEasing
         }
     }
-    Behavior on x { enabled: DeckMotion.enabled && root.isOpen; NumberAnimation { duration: DeckMotion.resizeDuration; easing.type: DeckMotion.openEasing } }
-    Behavior on width { enabled: DeckMotion.enabled && root.isOpen; NumberAnimation { duration: DeckMotion.resizeDuration; easing.type: DeckMotion.openEasing } }
-    Behavior on height { enabled: DeckMotion.enabled && root.isOpen; NumberAnimation { duration: DeckMotion.resizeDuration; easing.type: DeckMotion.openEasing } }
     FocusGrab { active: root.isOpen; onCleared: root.close() }
     Keys.onEscapePressed: {
         if (root.mode === "power" && pageLoader.item?.armedAction) pageLoader.item.cancelConfirmation();
@@ -141,7 +134,7 @@ FocusScope {
     }
     // Ctrl+Tab walks the rail; plain arrows stay with the focused control.
     Keys.onPressed: event => {
-        if (!root.dash || !(event.modifiers & Qt.ControlModifier)) return;
+        if (!(event.modifiers & Qt.ControlModifier)) return;
         if (event.key === Qt.Key_Tab || event.key === Qt.Key_PageDown) root.cyclePage(1);
         else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_PageUp) root.cyclePage(-1);
         else return;
@@ -171,8 +164,7 @@ FocusScope {
             ColumnLayout {
                 id: rail
                 objectName: "deckPageRail"
-                visible: root.dash
-                width: visible ? root.railWidth : 0
+                width: root.railWidth
                 height: parent.height
                 spacing: root.gap
 
@@ -215,7 +207,7 @@ FocusScope {
                                     objectName: "deckPage-" + modelData
                                     kind: DeckAction.Tab
                                     Layout.fillWidth: true
-                                    controlHeight: root.em * 2.3
+                                    controlHeight: Math.min(root.em * 2.3, (rail.height - root.em * 4.2) / root.pages.length - tabColumn.spacing)
                                     glyph: root.pageIcon(modelData)
                                     label: root.compactRail ? "" : root.pageLabel(modelData)
                                     description: root.pageLabel(modelData)
@@ -231,30 +223,20 @@ FocusScope {
                     Layout.fillWidth: true
                     order: -1
                     padding: root.em * 0.35
-                    RowLayout {
+                    DeckAction {
+                        objectName: "deckDashSettings"
                         Layout.fillWidth: true
-                        DeckAction {
-                            objectName: "deckDashSettings"
-                            kind: DeckAction.Icon
-                            glyph: Icons.gear
-                            description: "Shell settings"
-                            onClicked: root.openSettings("shell")
-                        }
-                        Item { Layout.fillWidth: true }
-                        DeckAction {
-                            objectName: "deckDashPower"
-                            kind: DeckAction.Icon
-                            glyph: Icons.power
-                            description: "Power and session"
-                            onClicked: root.bar.openControlMenu("power")
-                        }
+                        glyph: Icons.gear
+                        label: root.compactRail ? "" : "Settings"
+                        description: "Shell settings"
+                        onClicked: root.openSettings("shell")
                     }
                 }
             }
 
             Item {
                 id: pageHost
-                x: rail.visible ? rail.width + root.gap : 0
+                x: rail.width + root.gap
                 width: contents.width - x
                 height: contents.height
                 clip: true
@@ -303,7 +285,7 @@ FocusScope {
     Component { id: tray; DeckTray { onActionTriggered: root.close() } }
     Component { id: wallpapers; DeckWallpapers { screen: root.screen } }
     Component { id: resources; DeckResources {} }
-    Component { id: battery; DeckBattery { onPowerRequested: root.bar.openControlMenu("power") } }
+    Component { id: battery; DeckBattery {} }
     Component { id: power; DeckPower { onActionRequested: action => root.executePower(action) } }
     Component {
         id: usage

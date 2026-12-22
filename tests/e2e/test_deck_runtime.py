@@ -180,7 +180,7 @@ ShellRoot {
                 console.log("DECK_FOOTPRINT_PASSED")
             }
 
-            function test_agent_usage_flyout() {
+            function test_agent_usage_page() {
                 const settings = Config.bar.agentUsage
                 const providers = [...settings.providers]
                 const drawer = item("deckDrawer")
@@ -193,7 +193,8 @@ ShellRoot {
                         tryCompare(drawer, "isOpen", true)
                         compare(drawer.mode, "usage")
                         tryVerify(() => item("agentUsagePanel")?.opened ?? false)
-                        compare(item("deckPageRail").visible, false)
+                        compare(item("deckPageRail").visible, true)
+                        verify(item("deckPage-usage").selected)
                         settings.enabled = false
                         tryCompare(drawer, "isOpen", false)
                         tryCompare(item("agentUsageButton"), "visible", false)
@@ -219,7 +220,7 @@ ShellRoot {
                             tryVerify(() => Math.abs(drawer.height - Math.min(host.height - content.barTargetHeight - content.baseOuterMargin - Styling.fontSize(0) * 2, drawer.preferredHeight)) < 6)
                             check(drawer.x >= 0 && drawer.x + drawer.width <= host.width + 1, route + " stays within output")
                             check(drawer.y >= 0 && drawer.y + drawer.height <= host.height + 1, route + " fits above or below bar")
-                            check(item("deckPageRail").visible === drawer.dash, route + " shows the page rail only on dash pages")
+                            check(item("deckPageRail").visible, route + " keeps the shared rail")
                             compare(item("deckWindowSearch"), null)
                             GlobalShortcuts.run(route)
                             tryCompare(drawer, "isOpen", false)
@@ -248,9 +249,23 @@ ShellRoot {
                 keyClick(Qt.Key_Backtab, Qt.ControlModifier | Qt.ShiftModifier)
                 compare(drawer.mode, "today")
                 GlobalShortcuts.run("power")
-                tryVerify(() => drawer.width < dashWidth, 2000, "power is a compact flyout rather than the dash")
-                check(!item("deckPageRail").visible, "flyouts hide the page rail")
+                tryCompare(drawer, "mode", "power")
+                compare(drawer.width, dashWidth)
+                compare(drawer.x, dashX)
+                check(item("deckPageRail").visible && item("deckPage-power").selected, "power keeps the shared rail")
                 GlobalShortcuts.run("power")
+                tryCompare(drawer, "isOpen", false)
+                click("deckMenu")
+                tryCompare(drawer, "mode", "controls")
+                for (const [button, page] of [["deckNetwork", "connections"], ["deckVolume", "controls"], ["deckInbox", "alerts"], ["deckPowerTrigger", "power"], ["deckClock", "today"]]) {
+                    click(button)
+                    tryCompare(drawer, "mode", page)
+                    verify(item("deckPage-" + page).selected)
+                    compare(drawer.progress, 1)
+                    compare(drawer.width, dashWidth)
+                    compare(drawer.x, dashX)
+                }
+                click("deckMenu")
                 tryCompare(drawer, "isOpen", false)
                 const busyPips = item("deckWorkspace-ws1-pips")
                 check(busyPips.visible && busyPips.children.length >= 4, "workspace occupancy pips stay in the bar")
@@ -315,6 +330,14 @@ ShellRoot {
                 check(frame.x < Styling.fontSize(0) && frame.y >= runMenu.barClearance - 1, "launcher unrolls under the launcher button")
                 check(runMenu.hitbox === frame, "launcher frame receives input")
                 tryVerify(() => findChild(runMenu, "deckLauncherInput").activeFocus)
+                const list = findChild(runMenu, "deckLauncherList")
+                tryVerify(() => list.count > 1)
+                keyClick(Qt.Key_Down)
+                compare(list.currentIndex, 1)
+                compare(list.currentItem.name, launcher.resultsModel[1].name)
+                verify(list.currentItem.current)
+                keyClick(Qt.Key_Up)
+                compare(list.currentIndex, 0)
                 keyClick(Qt.Key_Tab)
                 compare(GlobalStates.launcherMode, "projects")
                 keyClick(Qt.Key_Tab)
@@ -325,6 +348,15 @@ ShellRoot {
                 console.log("DECK_LAUNCHER_PASSED")
             }
             function test_window_and_workspace_actions() {
+                windows[0].title = "Editor"
+                waitForRendering(content)
+                const task = item("deckTask-w1")
+                const icon = item("deckTask-w1-artwork").visible ? item("deckTask-w1-artwork") : item("deckTask-w1-glyph")
+                const label = item("deckTask-w1-label")
+                const start = icon.mapToItem(task, 0, 0).x
+                const end = label.mapToItem(task, label.width, 0).x
+                check(Math.abs(start - (task.width - end)) <= 2, "task icon and title share a centered group")
+                check(Math.abs(icon.mapToItem(task, 0, icon.height / 2).y - task.height / 2) <= 1, "task icon is vertically centered")
                 click("deckTask-w1")
                 compare(CompositorService.backend.lastAction, "focus:w1")
                 click("deckTask-w1", Qt.MiddleButton)
@@ -447,7 +479,7 @@ ShellRoot {
                 tryVerify(() => item("deckNoticeDismiss-" + dismissible.id) !== null)
                 const dismissId = dismissible.id
                 click("deckNoticeDismiss-" + dismissId)
-                check(!Notifications.list.some(notice => notice.id === dismissId), "inbox dismissal removes the actual notification")
+                tryVerify(() => !Notifications.list.some(notice => notice.id === dismissId), 1500, "inbox dismissal removes the actual notification after its exit")
                 console.log("DECK_CONTROLS_PASSED")
             }
             function test_narrow_output_keeps_controls_reachable() {
@@ -528,11 +560,12 @@ ShellRoot {
                 GlobalShortcuts.run("power")
                 const drawer = item("deckDrawer")
                 tryCompare(drawer, "progress", 1)
+                check(!item("deckPowerCancel"), "no confirmation prompt before an action is armed")
                 const restart = item("deckPower-reboot")
                 const restartY = restart.mapToItem(host, 0, 0).y
                 click("deckPower-reboot")
                 compare(restart.mapToItem(host, 0, 0).y, restartY)
-                check(item("deckPower-reboot").label.indexOf("Click again") === 0, "restart arms without executing")
+                check(item("deckPower-reboot").label === "Restart?", "restart arms without executing")
                 check(item("deckPowerCancel").visible, "armed action can be cancelled")
                 click("deckPowerCancel")
                 compare(item("deckPower-reboot").label, "Restart")

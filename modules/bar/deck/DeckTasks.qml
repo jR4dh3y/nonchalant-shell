@@ -18,7 +18,7 @@ Item {
     property list<string> ids: []
     readonly property int focusedIndex: windows.findIndex(window => window.is_focused)
     readonly property real unit: Styling.fontSize(0) * 2
-    readonly property real tabWidth: compact ? unit : Math.max(unit, Math.min(unit * 5.2, width / Math.max(1, Math.min(ids.length, 4))))
+    readonly property real tabWidth: compact ? unit : Math.max(unit, Math.min(unit * 8, Math.floor((width + tabs.spacing) / Math.max(1, Math.min(ids.length, 4)) - tabs.spacing)))
     signal windowsRequested()
     implicitHeight: unit
     onOrderChanged: ids = windows.map(window => window.id)
@@ -59,8 +59,11 @@ Item {
                     objectName: "deckTask-" + modelData
                     width: root.tabWidth
                     height: root.unit
-                    imageSource: "image://icon/" + iconName
-                    textElide: Text.ElideMiddle
+                    imageSource: DeckActions.iconSource(iconName)
+                    glyph: Icons.apps
+                    centerContents: true
+                    padding: root.compact ? 0 : Styling.fontSize(0) * 0.5
+                    textElide: Text.ElideRight
                     label: root.compact ? "" : (windowData?.title || windowData?.appId || "Window")
                     selected: windowData?.is_focused ?? false
                     description: (windowData?.title || windowData?.appId || "Window") + " · Click to focus · Middle-click to close"

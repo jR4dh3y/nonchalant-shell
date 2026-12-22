@@ -5,24 +5,25 @@ import qs.modules.components
 import qs.modules.services
 import qs.modules.theme
 
-// Battery flyout: charge, then power profiles, then the way to session actions.
 ColumnLayout {
     id: root
     readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
-    signal powerRequested()
     spacing: Styling.fontSize(0) * 0.5
     DeckCard {
         objectName: "deckBatteryCharge"
         Layout.fillWidth: true
+        Layout.fillHeight: true
+        padding: Styling.fontSize(0) * 1.25
         order: 0
+        Item { Layout.fillHeight: true }
         RowLayout {
             Layout.fillWidth: true
             spacing: Styling.fontSize(0) * 0.6
-            StyledText { text: Battery.getBatteryIcon(); font.family: Icons.font; font.pixelSize: Styling.fontSize(6); color: Battery.statusColor(root.shellPalette) }
+            StyledText { text: Battery.getBatteryIcon(); font.family: Icons.font; font.pixelSize: Styling.fontSize(20); color: Battery.statusColor(root.shellPalette) }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                StyledText { text: Math.round(Battery.percentage) + "%"; font.pixelSize: Styling.fontSize(5); font.weight: Font.DemiBold }
+                StyledText { text: Math.round(Battery.percentage) + "%"; font.pixelSize: Styling.fontSize(14); font.weight: Font.DemiBold }
                 StyledText {
                     Layout.fillWidth: true
                     text: Battery.isCharging ? "Charging" + (Battery.timeToFull ? " · " + Battery.timeToFull + " to full" : "")
@@ -33,6 +34,24 @@ ColumnLayout {
                 }
             }
         }
+        StyledRect {
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.spacing
+            Layout.topMargin: root.spacing
+            variant: "internalbg"
+            radius: Styling.pillRadius(height)
+            enableBorder: false
+            StyledRect {
+                height: parent.height
+                width: parent.width * Math.min(1, Math.max(0, Battery.percentage / 100))
+                variant: "primary"
+                color: Battery.statusColor(root.shellPalette)
+                radius: parent.radius
+                enableBorder: false
+                Behavior on width { NumberAnimation { duration: DeckMotion.resizeDuration; easing.type: DeckMotion.travelEasing } }
+            }
+        }
+        Item { Layout.fillHeight: true }
     }
     DeckCard {
         objectName: "deckBatteryProfiles"
@@ -49,20 +68,11 @@ ColumnLayout {
                 Layout.fillWidth: true
                 accent: true
                 label: PowerProfile.getProfileDisplayName(modelData)
-                glyph: selected ? Icons.check : Icons.lightning
+                glyph: PowerProfile.getProfileIcon(modelData)
+                controlHeight: Styling.fontSize(0) * 2.6
                 selected: PowerProfile.currentProfile === modelData
                 onClicked: PowerProfile.setProfile(modelData)
             }
         }
-    }
-    Item { Layout.fillHeight: true }
-    DeckAction {
-        objectName: "deckBatteryPower"
-        Layout.fillWidth: true
-        kind: DeckAction.Action
-        labelAlignment: Text.AlignLeft
-        label: "Power and session"
-        glyph: Icons.power
-        onClicked: root.powerRequested()
     }
 }

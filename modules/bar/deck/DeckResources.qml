@@ -133,12 +133,5 @@ RowLayout {
             }
         }
         Item { Layout.fillHeight: true }
-        StyledText {
-            Layout.fillWidth: true
-            text: "Sampling runs only while this page is open."
-            color: root.shellPalette.overSurfaceVariant
-            font.pixelSize: Styling.fontSize(-3)
-            wrapMode: Text.WordWrap
-        }
     }
 }

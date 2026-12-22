@@ -13,6 +13,7 @@ import qs.modules.theme
 Item {
     id: root
     required property ShellScreen screen
+    readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
     readonly property bool bottomPosition: (Config.bar?.position ?? "top") === "bottom"
     readonly property bool reveal: !CompositorService.overviewOpen && CompositorService.fullscreenOutputs.indexOf(screen.name) === -1
     readonly property real unit: Styling.fontSize(0) * 2
@@ -34,24 +35,17 @@ Item {
 
     onRevealChanged: if (!reveal) desk.close()
     onVisibleChanged: if (!visible) desk.close()
-    function triggerFor(page: string): Item {
-        switch (page) {
-        case "connections": return networkButton;
-        case "controls": return volumeButton;
-        case "battery": return batteryButton;
-        case "alerts": return inboxButton;
-        case "tray": return trayButton;
-        case "today": return clockButton;
-        case "power": return powerButton;
-        case "usage": return usageButton;
-        default: return null;
-        }
+    component Divider: StyledRect {
+        Layout.preferredWidth: Math.max(1, Math.round(root.unit / 28))
+        Layout.preferredHeight: root.unit * 0.5
+        Layout.leftMargin: root.padding
+        Layout.rightMargin: root.padding
+        variant: "focus"
+        color: root.shellPalette.outline
+        opacity: 0.4
+        enableBorder: false
     }
-    readonly property real popupAnchorX: {
-        // Include the status row's layout geometry, not only the button's local x.
-        const button = desk.trigger;
-        return button?.visible ? surface.x + statusZone.x + status.x + button.x + button.width / 2 : root.width;
-    }
+
     function toggleCenterMenu(): void { openControlMenu("controls"); }
     function toggleWallpapers(): void { openControlMenu("wallpapers"); }
     function openControlMenu(mode: string): void {
@@ -68,11 +62,10 @@ Item {
             : ["resources", "system-monitor"].includes(mode) ? "stats"
             : mode === "powermenu" ? "power" : mode;
         const tab = mode === "bluetooth" ? "bluetooth" : "wifi";
-        if (!["controls", "connections", "battery", "today", "alerts", "tray", "power", "wallpapers", "stats", "usage"].includes(page)) return;
+        if (!desk.pages.includes(page)) return;
         if (desk.isOpen && desk.mode === page && (page !== "connections" || desk.tab === tab)) desk.close();
         else {
             desk.tab = tab;
-            desk.trigger = triggerFor(page);
             desk.open(page);
         }
     }
@@ -176,18 +169,18 @@ Item {
                     objectName: "deckNetwork"
                     visible: !root.compact
                     glyph: NetworkService.ethernet ? Icons.ethernet : NetworkService.wifiConnected ? Icons.wifiHigh : Icons.wifiOff
-                    label: NetworkService.ethernet || NetworkService.wifiConnected ? root.networkLabel : ""
-                    maximumLabelWidth: Styling.fontSize(0) * 7
+                    kind: DeckAction.Icon
                     selected: desk.isOpen && desk.mode === "connections"
-                    description: root.networkLabel + " · Open connections"
+                    description: root.networkLabel
                     onClicked: root.openControlMenu("connections")
                 }
                 DeckAction {
                     id: volumeButton
                     objectName: "deckVolume"
-                    glyph: Audio.sink?.audio?.muted ? Icons.speakerSlash : Icons.speakerHigh
-                    label: root.minimal ? "" : Math.round((Audio.sink?.audio?.volume ?? 0) * 100) + "%"
-                    description: "Volume · Scroll to adjust · Right-click to mute"
+                    kind: DeckAction.Icon
+                    readonly property real level: Audio.sink?.audio?.volume ?? 0
+                    glyph: Audio.sink?.audio?.muted ? Icons.speakerSlash : level === 0 ? Icons.speakerNone : level < 0.5 ? Icons.speakerLow : Icons.speakerHigh
+                    description: (Audio.sink?.audio?.muted ? "Muted" : Math.round(level * 100) + "%") + " · Scroll to adjust · Right-click to mute"
                     selected: desk.isOpen && desk.mode === "controls"
                     onClicked: root.openControlMenu("controls")
                     onSecondaryClicked: Audio.toggleMute()
@@ -198,18 +191,20 @@ Item {
                     id: batteryButton
                     objectName: "deckBattery"
                     visible: !root.compact && Battery.available
-                    glyph: Battery.isCharging ? Icons.batteryCharging : Icons.batteryHigh
+                    glyph: Battery.getBatteryIcon()
+                    ink: selected ? root.shellPalette.overBackground : Battery.statusColor(root.shellPalette)
                     label: Math.round(Battery.percentage) + "%"
                     description: "Battery and power controls"
                     selected: desk.isOpen && desk.mode === "battery"
                     onClicked: root.openControlMenu("battery")
                 }
+                Divider { visible: !root.minimal }
                 DeckAction {
                     id: inboxButton
                     objectName: "deckInbox"
                     visible: !root.minimal
                     glyph: Notifications.silent ? Icons.bellSlash : Icons.bell
-                    label: Notifications.list.length > 0 ? String(Notifications.list.length) : ""
+                    detail: Notifications.list.length > 0 ? String(Notifications.list.length) : ""
                     description: "Notifications"
                     selected: desk.isOpen && desk.mode === "alerts"
                     onClicked: root.openControlMenu("alerts")
@@ -218,7 +213,8 @@ Item {
                     id: trayButton
                     objectName: "deckTray"
                     visible: !root.compact && SystemTray.items.values.length > 0
-                    glyph: Icons.dotsThree
+                    kind: DeckAction.Icon
+                    glyph: root.bottomPosition ? Icons.caretUp : Icons.caretDown
                     description: "Background apps"
                     selected: desk.isOpen && desk.mode === "tray"
                     onClicked: root.openControlMenu("tray")
@@ -237,13 +233,26 @@ Item {
                 DeckAction {
                     id: powerButton
                     objectName: "deckPowerTrigger"
+                    visible: !root.minimal
+                    kind: DeckAction.Icon
                     glyph: Icons.power
                     description: "Power and session"
                     selected: desk.isOpen && desk.mode === "power"
                     onClicked: root.openControlMenu("power")
                 }
+                Divider {}
+                DeckAction {
+                    objectName: "deckMenu"
+                    kind: DeckAction.Icon
+                    glyph: Icons.faders
+                    description: "Quick controls"
+                    selected: desk.isOpen
+                    accent: true
+                    onClicked: desk.isOpen ? desk.close() : root.toggleCenterMenu()
+                }
                 DeckAction {
                     id: clockButton
+                    labelAlignment: Text.AlignHCenter
                     objectName: "deckClock"
                     label: Qt.formatDateTime(wallClock.date, Config.bar.use12hFormat ? "h:mm ap" : "hh:mm")
                     description: Qt.formatDateTime(wallClock.date, "dddd, d MMMM yyyy") + " · Open calendar"

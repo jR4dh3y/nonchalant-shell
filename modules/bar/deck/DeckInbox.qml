@@ -36,12 +36,6 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             spacing: Styling.fontSize(0) * 0.3
-            StyledText {
-                Layout.fillWidth: true
-                Layout.leftMargin: Styling.fontSize(0) * 0.4
-                text: "Notifications"
-                font.weight: Font.DemiBold
-            }
             DeckAction {
                 objectName: "deckInboxDnd"
                 glyph: Notifications.silent ? Icons.bellSlash : Icons.bell
@@ -51,6 +45,7 @@ ColumnLayout {
                 description: Notifications.silent ? "Do not disturb is on" : "Do not disturb is off"
                 onClicked: Notifications.toggleSilent()
             }
+            Item { Layout.fillWidth: true }
             DeckAction {
                 objectName: "deckInboxClear"
                 kind: DeckAction.Icon
@@ -82,6 +77,11 @@ ColumnLayout {
                     readonly property bool isCritical: NotificationUtils.isCriticalUrgency(modelData.urgency)
                     Layout.fillWidth: true
                     order: index + 1
+                    NotificationAnimation {
+                        id: dismissMotion
+                        targetItem: notice
+                        onDestroyFinished: Notifications.discardNotification(notice.modelData.id)
+                    }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Styling.fontSize(0) * 0.6
@@ -159,12 +159,12 @@ ColumnLayout {
                             controlHeight: Styling.fontSize(0) * 1.8
                             glyph: Icons.cancel
                             description: "Dismiss " + notice.modelData.summary
-                            onClicked: Notifications.discardNotification(notice.modelData.id)
+                            onClicked: dismissMotion.startDestroy()
                         }
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        visible: notice.modelData.actions.length > 0
+                        visible: !notice.modelData.isCached && notice.modelData.actions.length > 0
                         spacing: Styling.fontSize(0) * 0.4
                         Repeater {
                             model: notice.modelData.actions

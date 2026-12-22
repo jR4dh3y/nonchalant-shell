@@ -28,8 +28,6 @@ GridLayout {
         objectName: "deckChannels"
         Layout.fillWidth: root.stacked
         Layout.fillHeight: !root.stacked
-        title: "Levels"
-        glyph: Icons.faders
         order: 0
         RowLayout {
             Layout.fillHeight: true

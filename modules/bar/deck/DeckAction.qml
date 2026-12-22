@@ -27,12 +27,14 @@ Button {
     // glyph at rest.
     property bool destructive: false
     wheelEnabled: false
+    property bool centerContents: false
     property string imageSource: ""
     property int textElide: Text.ElideRight
     property real maximumLabelWidth: Styling.fontSize(0) * 14
     property real controlHeight: Styling.fontSize(0) * 2
     property int labelAlignment: kind === DeckAction.Action || tile ? Text.AlignHCenter : Text.AlignLeft
     readonly property bool tile: kind === DeckAction.Tile
+    readonly property bool symbolTile: tile && imageSource === ""
     readonly property bool filled: selected && accent
     // Tabs draw no selected surface: the rail's sliding indicator sits behind them.
     property color ink: kind === DeckAction.Tab && selected ? Styling.srItem("primary", root.shellPalette)
@@ -45,6 +47,7 @@ Button {
     implicitWidth: Math.max(controlHeight, contents.implicitWidth + padding * 2)
     implicitHeight: tile ? contents.implicitHeight + padding * 2 : controlHeight
     padding: kind === DeckAction.Icon ? 0 : Styling.fontSize(0) * 0.5
+    verticalPadding: tile ? padding : 0
     hoverEnabled: true
     Accessible.name: description
     scale: pressed ? 0.96 : 1
@@ -53,63 +56,75 @@ Button {
 
     background: StyledRect {
         id: surface
-        variant: root.filled ? (root.destructive ? "errorcontainer" : "primary") : "focus"
-        radius: root.kind === DeckAction.Icon ? Styling.pillRadius(height) : Styling.radius(-6)
+        variant: root.filled ? (root.destructive ? "errorcontainer" : "primary") : root.symbolTile ? "pane" : "focus"
+        radius: root.kind === DeckAction.Icon ? Styling.pillRadius(height) : Styling.radius(root.symbolTile ? -2 : -6)
         enableBorder: root.visualFocus
         backgroundOpacity: root.kind === DeckAction.Tab && root.selected ? 0
-            : root.selected || root.visualFocus || root.kind === DeckAction.Action ? 1 : 0
+            : root.selected || root.visualFocus || root.kind === DeckAction.Action || root.symbolTile ? 1 : 0
         Behavior on backgroundOpacity { enabled: DeckMotion.enabled; NumberAnimation { duration: DeckMotion.closeDuration } }
         HoverTint { hovered: root.hovered && !root.selected; pressed: root.pressed && !root.selected }
     }
-    contentItem: GridLayout {
-        id: contents
-        columns: root.tile ? 1 : 4
-        columnSpacing: Styling.fontSize(0) * 0.5
-        rowSpacing: Styling.fontSize(0) * 0.4
-        Image {
-            id: artwork
-            visible: root.imageSource !== "" && status !== Image.Error
-            source: root.imageSource
-            Layout.fillWidth: root.tile
-            Layout.preferredWidth: root.tile ? -1 : Styling.fontSize(4)
-            Layout.preferredHeight: root.tile ? Math.max(0, root.width - root.padding * 2) * 0.5625 : Styling.fontSize(4)
-            sourceSize.width: root.tile ? Styling.fontSize(0) * 24 : Styling.fontSize(4) * 2
-            sourceSize.height: root.tile ? Styling.fontSize(0) * 13.5 : Styling.fontSize(4) * 2
-            fillMode: root.tile ? Image.PreserveAspectCrop : Image.PreserveAspectFit
-            asynchronous: root.tile
-            clip: root.tile
-        }
-        StyledText {
-            visible: (root.imageSource === "" && root.glyph !== "") || artwork.status === Image.Error
-            text: root.glyph || Icons.apps
-            font.family: Icons.font
-            font.pixelSize: Styling.fontSize(3)
-            color: root.destructive && !root.selected ? root.shellPalette.danger : root.ink
-            // A fixed glyph column keeps labels aligned down a list.
-            Layout.preferredWidth: Styling.fontSize(3) * 1.15
-            horizontalAlignment: Text.AlignHCenter
-            Layout.alignment: Qt.AlignCenter
-        }
-        StyledText {
-            visible: root.label !== ""
-            text: root.label
-            Layout.fillWidth: true
-            Layout.maximumWidth: root.maximumLabelWidth
-            elide: root.textElide
-            font.pixelSize: Styling.fontSize(root.quiet || root.tile ? -3 : -1)
-            font.weight: root.selected ? Font.DemiBold : Font.Medium
-            color: root.ink
-            horizontalAlignment: root.labelAlignment
-            verticalAlignment: Text.AlignVCenter
-        }
-        StyledText {
-            objectName: root.objectName ? root.objectName + "-detail" : ""
-            visible: root.detail !== ""
-            text: root.detail
-            font.pixelSize: Styling.fontSize(-3)
-            font.weight: Font.DemiBold
-            color: root.selected || root.visualFocus ? root.ink : root.shellPalette.overSurfaceVariant
-            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+    contentItem: Item {
+        implicitWidth: contents.implicitWidth
+        implicitHeight: contents.implicitHeight
+        GridLayout {
+            id: contents
+            anchors.centerIn: parent
+            width: root.centerContents ? Math.min(parent.width, implicitWidth) : parent.width
+            height: root.tile && !root.symbolTile ? parent.height : implicitHeight
+            columns: root.tile ? 1 : 4
+            columnSpacing: Styling.fontSize(0) * 0.5
+            rowSpacing: Styling.fontSize(0) * 0.4
+            Image {
+                id: artwork
+                objectName: root.objectName + "-artwork"
+                Layout.alignment: Qt.AlignCenter
+                visible: root.imageSource !== "" && status !== Image.Error
+                source: root.imageSource
+                Layout.fillWidth: root.tile
+                Layout.preferredWidth: root.tile ? -1 : Styling.fontSize(4)
+                Layout.preferredHeight: root.tile ? Math.max(0, root.width - root.padding * 2) * 0.5625 : Styling.fontSize(4)
+                sourceSize.width: root.tile ? Styling.fontSize(0) * 24 : Styling.fontSize(4) * 2
+                sourceSize.height: root.tile ? Styling.fontSize(0) * 13.5 : Styling.fontSize(4) * 2
+                fillMode: root.tile ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                asynchronous: root.tile
+                clip: root.tile
+            }
+            StyledText {
+                objectName: root.objectName + "-glyph"
+                visible: (root.imageSource === "" && root.glyph !== "") || artwork.status === Image.Error
+                text: root.glyph || Icons.apps
+                font.family: Icons.font
+                font.pixelSize: Styling.fontSize(root.symbolTile ? 10 : 3)
+                color: root.destructive && !root.selected ? root.shellPalette.danger : root.ink
+                // A fixed glyph column keeps labels aligned down a list.
+                Layout.preferredWidth: font.pixelSize * 1.15
+                horizontalAlignment: Text.AlignHCenter
+                Layout.alignment: Qt.AlignCenter
+            }
+            StyledText {
+                objectName: root.objectName + "-label"
+                visible: root.label !== ""
+                Layout.minimumWidth: 0
+                text: root.label
+                Layout.fillWidth: true
+                Layout.maximumWidth: root.maximumLabelWidth
+                elide: root.textElide
+                font.pixelSize: Styling.fontSize(root.quiet || (root.tile && !root.symbolTile) ? -3 : -1)
+                font.weight: root.selected ? Font.DemiBold : Font.Medium
+                color: root.ink
+                horizontalAlignment: root.labelAlignment
+                verticalAlignment: Text.AlignVCenter
+            }
+            StyledText {
+                objectName: root.objectName ? root.objectName + "-detail" : ""
+                visible: root.detail !== ""
+                text: root.detail
+                font.pixelSize: Styling.fontSize(-3)
+                font.weight: Font.DemiBold
+                color: root.selected || root.visualFocus ? root.ink : root.shellPalette.overSurfaceVariant
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+            }
         }
     }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.secondaryClicked() }

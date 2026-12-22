@@ -26,8 +26,10 @@ FocusScope {
     readonly property real gap: em * 0.5
     property list<var> apps: []
     property list<string> projectPaths: []
-    readonly property list<var> frequent: query === "" && !projects ? apps.slice(0, 8) : []
-    readonly property int resultCount: projects ? projectPaths.length : apps.length
+    readonly property list<var> frequent: query === "" && !projects ? apps.filter(app => UsageTracker.usageData[app.id]?.count > 0).slice(0, 4) : []
+    readonly property list<var> resultsModel: projects ? projectPaths : query !== "" ? apps
+        : apps.slice().sort((a, b) => a.name.localeCompare(b.name))
+    readonly property int resultCount: resultsModel.length
     property int selectedIndex: 0
 
     objectName: "deckLauncher"
@@ -52,7 +54,7 @@ FocusScope {
         if (index < 0 || index >= root.resultCount) return;
         if (root.projects) {
             if (ProjectPickerService.openProject(root.projectPaths[index])) root.close();
-        } else root.launchApp(root.apps[index]);
+        } else root.launchApp(root.resultsModel[index]);
     }
     function move(step: int): void {
         if (root.resultCount === 0) return;
@@ -101,7 +103,7 @@ FocusScope {
         objectName: "deckLauncherFrame"
         readonly property real fullHeight: Math.max(0, Math.min(root.height - root.barClearance - root.em, root.em * 34))
         x: root.em / 2
-        width: Math.max(0, Math.min(root.width - root.em, root.em * 32))
+        width: Math.max(0, Math.min(root.width - root.em, root.em * 34))
         height: fullHeight * Math.max(0, Math.min(1, root.progress))
         y: root.bottomEdge ? root.height - root.barClearance - height : root.barClearance
         clip: true
@@ -119,6 +121,7 @@ FocusScope {
 
             DeckCard {
                 objectName: "deckLauncherSearch"
+                variant: "internalbg"
                 Layout.fillWidth: true
                 order: -1
                 padding: root.em * 0.35
@@ -140,6 +143,7 @@ FocusScope {
                         Accessible.name: placeholderText
                         color: root.shellPalette.overBackground
                         font.family: Config.theme.font
+                        font.pixelSize: Styling.fontSize(0)
                         background: null
                         onTextChanged: root.refresh()
                         onAccepted: root.activate(root.selectedIndex)
@@ -157,7 +161,7 @@ FocusScope {
                     DeckAction {
                         objectName: "deckLauncherApps"
                         accent: true
-                        quiet: true
+                        centerContents: true
                         controlHeight: root.em * 1.8
                         label: "Apps"
                         selected: !root.projects
@@ -166,7 +170,7 @@ FocusScope {
                     DeckAction {
                         objectName: "deckLauncherProjects"
                         accent: true
-                        quiet: true
+                        centerContents: true
                         controlHeight: root.em * 1.8
                         label: "Projects"
                         description: "Projects · Tab"
@@ -180,11 +184,11 @@ FocusScope {
                 objectName: "deckLauncherFrequent"
                 Layout.fillWidth: true
                 visible: root.frequent.length > 0
-                title: "Frequent"
+                padding: root.gap
                 order: 0
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 4
+                    columns: Math.max(1, root.frequent.length)
                     uniformCellWidths: true
                     rowSpacing: root.em * 0.2
                     columnSpacing: rowSpacing
@@ -196,7 +200,9 @@ FocusScope {
                             objectName: "deckLauncherFrequent-" + (modelData?.id ?? "")
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
-                            implicitHeight: root.em * 4.6
+                            implicitHeight: root.em * 4.8
+                            Layout.minimumWidth: 0
+                            padding: root.em * 0.3
                             hoverEnabled: true
                             Accessible.name: modelData?.name ?? ""
                             scale: pressed ? 0.94 : 1
@@ -210,21 +216,34 @@ FocusScope {
                             }
                             contentItem: ColumnLayout {
                                 spacing: root.em * 0.25
-                                Image {
+                                Item {
                                     Layout.alignment: Qt.AlignHCenter
-                                    Layout.preferredWidth: root.em * 2.2
+                                    Layout.preferredWidth: root.em * 2.35
                                     Layout.preferredHeight: Layout.preferredWidth
-                                    source: "image://icon/" + (tile.modelData?.icon ?? "application-x-executable")
-                                    sourceSize.width: width * 2
-                                    sourceSize.height: height * 2
-                                    asynchronous: true
+                                    Image {
+                                        id: tileIcon
+                                        anchors.fill: parent
+                                        source: DeckActions.iconSource(tile.modelData?.icon ?? "")
+                                        fillMode: Image.PreserveAspectFit
+                                        sourceSize.width: width * 2
+                                        sourceSize.height: height * 2
+                                        asynchronous: true
+                                    }
+                                    StyledText {
+                                        anchors.centerIn: parent
+                                        visible: tileIcon.status !== Image.Ready
+                                        text: Icons.apps
+                                        font.family: Icons.font
+                                        font.pixelSize: Styling.fontSize(8)
+                                    }
                                 }
                                 StyledText {
                                     Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
                                     text: tile.modelData?.name ?? ""
                                     horizontalAlignment: Text.AlignHCenter
                                     elide: Text.ElideRight
-                                    font.pixelSize: Styling.fontSize(-3)
+                                    font.pixelSize: Styling.fontSize(-2)
                                 }
                             }
                         }
@@ -236,7 +255,7 @@ FocusScope {
                 objectName: "deckLauncherResults"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                title: root.projects ? "Projects" : root.query === "" ? "All apps" : "Results"
+                padding: root.gap
                 order: 1
                 ListView {
                     id: results
@@ -247,21 +266,10 @@ FocusScope {
                     spacing: root.em * 0.15
                     boundsBehavior: Flickable.StopAtBounds
                     currentIndex: root.selectedIndex
-                    highlightFollowsCurrentItem: false
-                    model: root.projects ? root.projectPaths : root.apps
-                    ScrollBar.vertical: ScrollBar {}
-                    highlight: StyledRect {
-                        width: results.width
-                        height: results.currentItem?.height ?? 0
-                        y: results.currentItem?.y ?? 0
-                        variant: "primary"
-                        radius: Styling.radius(-6)
-                        enableBorder: false
-                        visible: results.count > 0
-                        Behavior on y {
-                            enabled: DeckMotion.enabled
-                            NumberAnimation { duration: DeckMotion.detentDuration; easing.type: DeckMotion.detentEasing; easing.overshoot: DeckMotion.detentOvershoot }
-                        }
+                    model: root.resultsModel
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AsNeeded
+                        width: root.em * 0.3
                     }
                     delegate: Button {
                         id: row
@@ -271,11 +279,11 @@ FocusScope {
                         // Rows decide by their own data: the model and mode change in separate steps.
                         readonly property bool project: typeof modelData === "string"
                         readonly property string name: project ? ProjectPickerService.projectName(modelData) : (modelData?.name ?? "")
-                        readonly property string detail: project ? ProjectPickerService.displayPath(modelData) : (modelData?.comment ?? "")
+                        readonly property string detail: project ? ProjectPickerService.displayPath(modelData) : ""
                         readonly property string projectIcon: project ? ProjectPickerService.projectIcon(modelData) : ""
                         objectName: "deckLauncherRow-" + index
                         width: results.width
-                        implicitHeight: root.em * 3.1
+                        implicitHeight: root.em * (row.project ? 3.3 : 2.7)
                         hoverEnabled: true
                         Accessible.name: name
                         leftPadding: root.em * 0.5
@@ -284,9 +292,17 @@ FocusScope {
                         bottomPadding: 0
                         scale: pressed ? 0.97 : 1
                         PressBehavior on scale { pressed: row.pressed }
-                        onHoveredChanged: if (hovered) root.selectedIndex = index
+                        HoverHandler {
+                            onPointChanged: if (hovered) root.selectedIndex = row.index
+                        }
                         onClicked: root.activate(index)
-                        background: null
+                        background: StyledRect {
+                            variant: "primarycontainer"
+                            enableBorder: false
+                            radius: Styling.radius(-5)
+                            opacity: row.current ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: DeckMotion.closeDuration } }
+                        }
                         contentItem: RowLayout {
                             spacing: root.em * 0.6
                             Item {
@@ -296,7 +312,7 @@ FocusScope {
                                     id: rowIcon
                                     anchors.fill: parent
                                     source: row.project ? (row.projectIcon !== "" ? encodeURI("file://" + row.projectIcon) : "")
-                                        : "image://icon/" + (row.modelData?.icon ?? "application-x-executable")
+                                        : DeckActions.iconSource(row.modelData?.icon ?? "")
                                     sourceSize.width: width * 2
                                     sourceSize.height: height * 2
                                     fillMode: Image.PreserveAspectFit
@@ -309,7 +325,7 @@ FocusScope {
                                     text: row.project ? Icons.folder : Icons.apps
                                     font.family: Icons.font
                                     font.pixelSize: Styling.fontSize(2)
-                                    color: row.current ? Styling.srItem("primary", root.shellPalette) : root.shellPalette.overSurfaceVariant
+                                    color: row.current ? Styling.srItem("primarycontainer", root.shellPalette) : root.shellPalette.overSurfaceVariant
                                 }
                             }
                             ColumnLayout {
@@ -320,15 +336,15 @@ FocusScope {
                                     text: row.name
                                     elide: Text.ElideRight
                                     font.weight: row.current ? Font.DemiBold : Font.Medium
-                                    color: row.current ? Styling.srItem("primary", root.shellPalette) : root.shellPalette.overBackground
+                                    color: row.current ? Styling.srItem("primarycontainer", root.shellPalette) : root.shellPalette.overBackground
                                 }
                                 StyledText {
                                     Layout.fillWidth: true
-                                    visible: text !== ""
+                                    visible: row.project && text !== ""
                                     text: row.detail
                                     elide: row.project ? Text.ElideLeft : Text.ElideRight
                                     font.pixelSize: Styling.fontSize(-3)
-                                    color: row.current ? Styling.srItem("primary", root.shellPalette) : root.shellPalette.overSurfaceVariant
+                                    color: row.current ? Styling.srItem("primarycontainer", root.shellPalette) : root.shellPalette.overSurfaceVariant
                                     opacity: row.current ? 0.8 : 1
                                 }
                             }
