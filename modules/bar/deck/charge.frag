@@ -6,14 +6,16 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     float phase;
     float aspect;
+    float upright;
+    float rounding;
     vec4 tint;
     vec4 gleam;
 } u;
 
 void main() {
-    vec2 uv = qt_TexCoord0;
-    // Keep the light inside the rounded end caps of the actual charge.
-    float radius = min(0.5, u.aspect * 0.5);
+    vec2 uv = u.upright > 0.5 ? vec2(1.0 - qt_TexCoord0.y, qt_TexCoord0.x) : qt_TexCoord0;
+    // Keep the light inside the rounded end caps of the filled region.
+    float radius = min(u.rounding, min(0.5, u.aspect * 0.5));
     vec2 p = abs((uv - 0.5) * vec2(u.aspect, 1.0));
     vec2 q = p - vec2(u.aspect, 1.0) * 0.5 + radius;
     float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;

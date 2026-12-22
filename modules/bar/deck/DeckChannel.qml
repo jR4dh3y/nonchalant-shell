@@ -92,6 +92,12 @@ ColumnLayout {
                 variant: "focus"
                 color: root.muted || !root.available ? root.shellPalette.outlineVariant : root.levelColor
                 enableBorder: false
+                DeckWave {
+                    vertical: true
+                    active: root.available && !root.muted
+                    corner: parent.radius
+                    tint: root.levelColor
+                }
                 Behavior on height { enabled: DeckMotion.enabled && !slider.pressed; NumberAnimation { duration: DeckMotion.cardDuration; easing.type: DeckMotion.travelEasing } }
             }
         }

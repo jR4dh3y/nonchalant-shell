@@ -41,23 +41,10 @@ DeckCard {
                 color: Battery.statusColor(root.shellPalette)
                 radius: Math.min(parent.radius, width / 2)
                 enableBorder: false
-                ShaderEffect {
-                    id: flow
+                DeckWave {
                     objectName: "deckChargeFlow"
-                    anchors.fill: parent
-                    visible: Battery.isCharging && DeckMotion.enabled && width > 0
-                    property real phase: 0
-                    readonly property color tint: fill.color
-                    readonly property real aspect: width / Math.max(1, height)
-                    readonly property color gleam: root.shellPalette.whiteSource
-                    fragmentShader: "charge.frag.qsb"
-                    NumberAnimation on phase {
-                        running: flow.visible
-                        from: 0
-                        to: 1
-                        loops: Animation.Infinite
-                        duration: DeckMotion.openDuration * 5
-                    }
+                    active: Battery.isCharging
+                    tint: fill.color
                 }
                 Behavior on width { NumberAnimation { duration: DeckMotion.resizeDuration; easing.type: DeckMotion.travelEasing } }
             }

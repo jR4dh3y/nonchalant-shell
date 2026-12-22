@@ -110,7 +110,7 @@ GridLayout {
         StyledRect {
             visible: reading.fraction >= 0
             Layout.fillWidth: true
-            Layout.preferredHeight: Styling.fontSize(0) * 0.45
+            Layout.preferredHeight: Styling.fontSize(0) * 0.75
             radius: Styling.pillRadius(height)
             variant: "internalbg"
             enableBorder: false
@@ -121,6 +121,7 @@ GridLayout {
                 variant: "primary"
                 color: reading.accent
                 enableBorder: false
+                DeckWave { tint: reading.accent }
                 Behavior on width {
                     enabled: DeckMotion.enabled
                     NumberAnimation { duration: DeckMotion.resizeDuration; easing.type: DeckMotion.travelEasing }
@@ -189,11 +190,9 @@ GridLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 order: 1
-                DeckLabel {
-                    Layout.fillWidth: true
-                    text: SystemResources.cpuModel || "Reading system information…"
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
+                DeckHardware {
+                    modelName: SystemResources.cpuModel || "Reading system information…"
+                    fallbackIcon: Icons.cpu
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -228,18 +227,27 @@ GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     order: 2 + index
-                    DeckLabel {
-                        Layout.fillWidth: true
-                        text: SystemResources.gpuNames[gpu.index] || "GPU " + (gpu.index + 1)
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
+                    DeckHardware {
+                        modelName: SystemResources.gpuNames[gpu.index] || "GPU " + (gpu.index + 1)
+                        fallbackIcon: Icons.gpu
                     }
-                    Reading {
-                        name: "Load"
-                        glyph: Icons.gpu
-                        fraction: (SystemResources.gpuUsages[gpu.index] ?? 0) / 100
-                        value: Math.round(SystemResources.gpuUsages[gpu.index] ?? 0) + "%"
-                            + (gpu.temperature >= 0 ? " · " + gpu.temperature + " °C" : "")
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: root.columnSpacing
+                        Reading {
+                            name: "Load"
+                            glyph: Icons.gauge
+                            fraction: (SystemResources.gpuUsages[gpu.index] ?? 0) / 100
+                            value: Math.round(fraction * 100) + "%"
+                        }
+                        Reading {
+                            visible: gpu.temperature >= 0
+                            Layout.fillWidth: false
+                            name: "Temperature"
+                            glyph: Icons.thermometer
+                            accent: root.shellPalette.tertiary
+                            value: gpu.temperature + " °C"
+                        }
                     }
                     Reading {
                         visible: gpu.total > 0

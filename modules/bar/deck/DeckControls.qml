@@ -119,12 +119,12 @@ GridLayout {
                     accent: true
                     controlHeight: Styling.fontSize(0) * 2.6
                     glyph: NetworkService.wifiEnabled ? Icons.wifiHigh : Icons.wifiOff
-                    label: NetworkService.wifiConnected ? NetworkService.activeSsid : ""
-                    centerContents: label === ""
+                    readonly property string connectedName: NetworkService.wifiConnected ? NetworkService.activeSsid : ""
+                    centerContents: true
                     maximumLabelWidth: width
                     selected: NetworkService.wifiEnabled
                     enabled: !NetworkService.isUpdating
-                    description: "Wi-Fi · Right-click for networks"
+                    description: "Wi-Fi" + (connectedName ? " · " + connectedName : "") + " · Right-click for networks"
                     onClicked: NetworkService.toggleWifi()
                     onSecondaryClicked: root.menuRequested("wifi")
                 }
@@ -137,12 +137,12 @@ GridLayout {
                     accent: true
                     controlHeight: Styling.fontSize(0) * 2.6
                     glyph: BluetoothService.enabled ? Icons.bluetooth : Icons.bluetoothOff
-                    label: BluetoothService.firstConnectedDeviceName || ""
-                    centerContents: label === ""
+                    readonly property string connectedName: BluetoothService.firstConnectedDeviceName || ""
+                    centerContents: true
                     maximumLabelWidth: width
                     selected: BluetoothService.enabled
                     enabled: !BluetoothService.isUpdating
-                    description: "Bluetooth · Right-click for devices"
+                    description: "Bluetooth" + (connectedName ? " · " + connectedName : "") + " · Right-click for devices"
                     onClicked: BluetoothService.toggle()
                     onSecondaryClicked: root.menuRequested("bluetooth")
                 }
