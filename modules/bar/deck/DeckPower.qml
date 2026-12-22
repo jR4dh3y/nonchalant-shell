@@ -33,22 +33,31 @@ ColumnLayout {
         if (root.armedAction !== "") { root.armedAction = ""; confirmation.stop(); event.accepted = true; }
         else event.accepted = false;
     }
+    DeckBattery { Layout.fillWidth: true }
     DeckCard {
+        objectName: "deckBatteryProfiles"
         Layout.fillWidth: true
-        visible: !Battery.available && PowerProfile.availableProfiles.length > 0
-        title: "Power profile"
-        glyph: Icons.lightning
-        order: 0
-        Repeater {
-            model: PowerProfile.availableProfiles
-            DeckAction {
-                required property string modelData
-                Layout.fillWidth: true
-                accent: true
-                label: PowerProfile.getProfileDisplayName(modelData)
-                glyph: PowerProfile.getProfileIcon(modelData)
-                selected: PowerProfile.currentProfile === modelData
-                onClicked: PowerProfile.setProfile(modelData)
+        visible: PowerProfile.availableProfiles.length > 0
+        padding: root.spacing
+        order: 1
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: root.spacing
+            Repeater {
+                model: PowerProfile.availableProfiles
+                DeckAction {
+                    required property string modelData
+                    objectName: "deckProfile-" + modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    centerContents: true
+                    accent: true
+                    description: PowerProfile.getProfileDisplayName(modelData)
+                    label: root.width < Styling.fontSize(0) * 30 ? "" : description
+                    glyph: PowerProfile.getProfileIcon(modelData)
+                    selected: PowerProfile.currentProfile === modelData
+                    onClicked: PowerProfile.setProfile(modelData)
+                }
             }
         }
     }

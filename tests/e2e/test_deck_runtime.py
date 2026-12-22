@@ -239,6 +239,8 @@ ShellRoot {
                 compare(drawer.x, dashX)
                 const indicator = item("deckRailIndicator")
                 tryVerify(() => Math.abs(indicator.y - item("deckPage-today").y) < 1, 2000, "rail indicator settles on the selected page")
+                check(item("deckTodayDate").height < drawer.height / 3, "date stays compact")
+                check(item("deckMonth").width > drawer.pageWidth * 0.95, "calendar fills its page")
                 const lastDay = item("deckCalendarDay-" + item("deckCalendar").daysInMonth)
                 check(lastDay.mapToItem(drawer, 0, lastDay.height).y <= drawer.height, "last calendar week is visible")
                 for (const card of ["deckTodayDate", "deckTodayWeather", "deckMonth"])
@@ -257,7 +259,7 @@ ShellRoot {
                 tryCompare(drawer, "isOpen", false)
                 click("deckMenu")
                 tryCompare(drawer, "mode", "controls")
-                for (const [button, page] of [["deckNetwork", "connections"], ["deckVolume", "controls"], ["deckInbox", "alerts"], ["deckPowerTrigger", "power"], ["deckClock", "today"]]) {
+                for (const [button, page] of [["deckNetwork", "connections"], ["deckVolume", "controls"], ["deckInbox", "alerts"], [item("deckBattery").visible ? "deckBattery" : "deckPowerTrigger", "power"], ["deckClock", "today"]]) {
                     click(button)
                     tryCompare(drawer, "mode", page)
                     verify(item("deckPage-" + page).selected)
@@ -338,8 +340,8 @@ ShellRoot {
                 verify(list.currentItem.current)
                 keyClick(Qt.Key_Up)
                 compare(list.currentIndex, 0)
-                keyClick(Qt.Key_Tab)
-                compare(GlobalStates.launcherMode, "projects")
+                compare(findChild(runMenu, "deckLauncherProjects"), null)
+                compare(findChild(runMenu, "deckLauncherApps"), null)
                 keyClick(Qt.Key_Tab)
                 compare(GlobalStates.launcherMode, "apps")
                 screenState.launcher = false
@@ -357,6 +359,14 @@ ShellRoot {
                 const end = label.mapToItem(task, label.width, 0).x
                 check(Math.abs(start - (task.width - end)) <= 2, "task icon and title share a centered group")
                 check(Math.abs(icon.mapToItem(task, 0, icon.height / 2).y - task.height / 2) <= 1, "task icon is vertically centered")
+                const metrics = Qt.createQmlObject('import QtQuick; TextMetrics {}', test)
+                metrics.font = label.font
+                metrics.text = label.text
+                metrics.renderType = label.renderType
+                const ink = metrics.tightBoundingRect
+                const center = label.mapToItem(task, 0, label.baselineOffset + ink.y + ink.height / 2)
+                check(Math.abs(center.y - task.height / 2) <= 1, "painted task text is centered")
+                metrics.destroy()
                 click("deckTask-w1")
                 compare(CompositorService.backend.lastAction, "focus:w1")
                 click("deckTask-w1", Qt.MiddleButton)
@@ -560,6 +570,7 @@ ShellRoot {
                 GlobalShortcuts.run("power")
                 const drawer = item("deckDrawer")
                 tryCompare(drawer, "progress", 1)
+                compare(item("deckPage-battery"), null)
                 check(!item("deckPowerCancel"), "no confirmation prompt before an action is armed")
                 const restart = item("deckPower-reboot")
                 const restartY = restart.mapToItem(host, 0, 0).y
@@ -582,20 +593,23 @@ ShellRoot {
                 if (shellRoot.trayPython === "") { console.log("DECK_TRAY_SKIPPED"); return; }
                 tryVerify(() => SystemTray.items.values.length === 2, 5000)
                 GlobalShortcuts.run("dashboard")
-                GlobalShortcuts.run("tray")
                 tryCompare(item("deckDrawer"), "progress", 1)
+                compare(item("deckDrawer").mode, "controls")
+                compare(item("deckPage-tray"), null)
+                compare(item("deckPage-battery"), null)
+                compare(item("deckTray"), null)
                 tryVerify(() => item("deckTrayItem-test-0") !== null)
                 click("deckTrayItem-test-0")
                 tryCompare(item("deckDrawer"), "isOpen", false)
                 const events = fixtureCall(["State"]).events
                 check(events.length === 1 && events[0].activate === true, "tray activation reaches real service")
                 GlobalShortcuts.run("dashboard")
-                GlobalShortcuts.run("tray")
                 tryCompare(item("deckDrawer"), "progress", 1)
                 click("deckTrayItem-test-0", Qt.RightButton)
                 tryVerify(() => item("deckTrayMenu-Unavailable action") !== null)
                 check(!item("deckTrayMenu-Unavailable action").enabled, "disabled menu action stays disabled")
                 click("deckTrayBack")
+                tryVerify(() => item("deckTrayStrip").visible)
                 click("deckTrayItem-test-1")
                 tryVerify(() => item("deckTrayMenu-More actions") !== null)
                 click("deckTrayMenu-More actions")
@@ -604,7 +618,6 @@ ShellRoot {
                 tryCompare(item("deckDrawer"), "isOpen", false)
                 check(fixtureCall(["State"]).events.some(event => event.item === "test-1" && event.menu === 3), "nested menu dispatch reaches real app")
                 GlobalShortcuts.run("dashboard")
-                GlobalShortcuts.run("tray")
                 tryCompare(item("deckDrawer"), "progress", 1)
                 click("deckTrayItem-test-1")
                 fixtureCall(["SetCount", "0"])

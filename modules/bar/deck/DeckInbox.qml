@@ -39,7 +39,7 @@ ColumnLayout {
             DeckAction {
                 objectName: "deckInboxDnd"
                 glyph: Notifications.silent ? Icons.bellSlash : Icons.bell
-                label: "Do not disturb"
+                kind: DeckAction.Icon
                 accent: true
                 selected: Notifications.silent
                 description: Notifications.silent ? "Do not disturb is on" : "Do not disturb is off"

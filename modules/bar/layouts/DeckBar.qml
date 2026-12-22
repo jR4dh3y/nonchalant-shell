@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Services.SystemTray
 import qs.config
 import qs.modules.bar.deck
 import qs.modules.components
@@ -26,7 +25,6 @@ Item {
     readonly property bool minimal: root.width < Styling.fontSize(0) * 40
     readonly property bool timerInputActive: false
     readonly property bool dashboardInputActive: desk.isOpen
-    readonly property bool trayInputActive: desk.isOpen && desk.mode === "tray"
     readonly property Item dashboardHitbox: desk.hitbox
     readonly property alias barHitbox: hitbox
     readonly property bool menuOpen: desk.isOpen
@@ -55,8 +53,8 @@ Item {
             return;
         }
         const page = ["wifi", "bluetooth", "network"].includes(mode) ? "connections"
-            : ["sound", "mic", "audio", "media"].includes(mode) ? "controls"
-            : ["battery", "powerprofile"].includes(mode) ? (Battery.available ? "battery" : "power")
+            : ["sound", "mic", "audio", "media", "tray"].includes(mode) ? "controls"
+            : ["battery", "powerprofile"].includes(mode) ? "power"
             : ["calendar", "datetime", "weather"].includes(mode) ? "today"
             : ["notifications", "alerts"].includes(mode) ? "alerts"
             : ["resources", "system-monitor"].includes(mode) ? "stats"
@@ -195,7 +193,7 @@ Item {
                     ink: selected ? root.shellPalette.overBackground : Battery.statusColor(root.shellPalette)
                     label: Math.round(Battery.percentage) + "%"
                     description: "Battery and power controls"
-                    selected: desk.isOpen && desk.mode === "battery"
+                    selected: desk.isOpen && desk.mode === "power"
                     onClicked: root.openControlMenu("battery")
                 }
                 Divider { visible: !root.minimal }
@@ -208,16 +206,6 @@ Item {
                     description: "Notifications"
                     selected: desk.isOpen && desk.mode === "alerts"
                     onClicked: root.openControlMenu("alerts")
-                }
-                DeckAction {
-                    id: trayButton
-                    objectName: "deckTray"
-                    visible: !root.compact && SystemTray.items.values.length > 0
-                    kind: DeckAction.Icon
-                    glyph: root.bottomPosition ? Icons.caretUp : Icons.caretDown
-                    description: "Background apps"
-                    selected: desk.isOpen && desk.mode === "tray"
-                    onClicked: root.openControlMenu("tray")
                 }
                 DeckAction {
                     id: usageButton
@@ -233,7 +221,7 @@ Item {
                 DeckAction {
                     id: powerButton
                     objectName: "deckPowerTrigger"
-                    visible: !root.minimal
+                    visible: !root.minimal && !batteryButton.visible
                     kind: DeckAction.Icon
                     glyph: Icons.power
                     description: "Power and session"

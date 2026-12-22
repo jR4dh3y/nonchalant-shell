@@ -6,9 +6,7 @@ import qs.modules.services
 import qs.modules.components
 import qs.modules.theme
 
-// Today: the date and weather as their own cards beside a month card whose
-// weeks share the card's full height.
-RowLayout {
+ColumnLayout {
     id: root
     readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
     objectName: "deckCalendar"
@@ -30,48 +28,53 @@ RowLayout {
         return 1 + Math.round(((target - firstThursday) / 86400000 - 3 + (firstThursday.getDay() + 6) % 7) / 7);
     }
 
-    ColumnLayout {
-        Layout.preferredWidth: Styling.fontSize(0) * 12
-        Layout.fillHeight: true
-        spacing: Styling.fontSize(0) * 0.5
-
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: root.spacing
         DeckCard {
             objectName: "deckTodayDate"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.preferredWidth: 1
             order: 0
-            Item { Layout.fillHeight: true }
-            StyledText {
-                text: root.today.getDate()
-                color: root.shellPalette.primary
-                font.pixelSize: Styling.fontSize(0) * 3.6
-                font.weight: Font.Bold
-            }
-            StyledText {
+            RowLayout {
                 Layout.fillWidth: true
-                text: Qt.formatDateTime(root.today, "dddd")
-                font.pixelSize: Styling.fontSize(2)
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
+                spacing: root.spacing
+                DeckLabel {
+                    text: root.today.getDate()
+                    color: root.shellPalette.primary
+                    font.pixelSize: Styling.fontSize(0) * 2.2
+                    font.weight: Font.Bold
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    DeckLabel {
+                        Layout.fillWidth: true
+                        text: Qt.formatDateTime(root.today, root.width < Styling.fontSize(0) * 25 ? "ddd" : "dddd")
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    DeckLabel {
+                        Layout.fillWidth: true
+                        text: root.showingToday ? "Week " + root.isoWeek(root.today) : Qt.formatDateTime(root.today, "MMM yyyy")
+                        color: root.shellPalette.overSurfaceVariant
+                        font.pixelSize: Styling.fontSize(-2)
+                        elide: Text.ElideRight
+                    }
+                }
             }
-            StyledText {
-                Layout.fillWidth: true
-                text: Qt.formatDateTime(root.today, "MMMM yyyy") + " · Week " + root.isoWeek(root.today)
-                color: root.shellPalette.overSurfaceVariant
-                font.pixelSize: Styling.fontSize(-2)
-                elide: Text.ElideRight
-            }
-            Item { Layout.fillHeight: true }
         }
         DeckCard {
             objectName: "deckTodayWeather"
             Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1
             order: 1
-            title: "Weather"
             RowLayout {
                 Layout.fillWidth: true
                 visible: WeatherService.dataAvailable
-                spacing: Styling.fontSize(0) * 0.5
+                spacing: root.spacing
                 StyledText {
                     text: WeatherService.weatherSymbol
                     visible: text !== ""
@@ -80,14 +83,16 @@ RowLayout {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    StyledText {
-                        text: Math.round(WeatherService.currentTemp) + "°"
-                        font.pixelSize: Styling.fontSize(4)
-                        font.weight: Font.DemiBold
-                    }
-                    StyledText {
+                    DeckLabel {
                         Layout.fillWidth: true
-                        text: WeatherService.weatherDescription
+                        text: Math.round(WeatherService.currentTemp) + "°" + (root.width >= Styling.fontSize(0) * 28 ? "  " + WeatherService.weatherDescription : "")
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    DeckLabel {
+                        Layout.fillWidth: true
+                        text: "↑" + Math.round(WeatherService.maxTemp) + "° ↓" + Math.round(WeatherService.minTemp) + "°"
+                            + (WeatherService.sunset && root.width >= Styling.fontSize(0) * 30 ? " · Sunset " + WeatherService.sunset : "")
                         color: root.shellPalette.overSurfaceVariant
                         font.pixelSize: Styling.fontSize(-2)
                         elide: Text.ElideRight
@@ -96,19 +101,11 @@ RowLayout {
             }
             StyledText {
                 Layout.fillWidth: true
-                visible: WeatherService.dataAvailable
-                text: "H " + Math.round(WeatherService.maxTemp) + "° · L " + Math.round(WeatherService.minTemp) + "°"
-                    + (WeatherService.sunset !== "" ? " · Sunset " + WeatherService.sunset : "")
-                color: root.shellPalette.overSurfaceVariant
-                font.pixelSize: Styling.fontSize(-3)
-                elide: Text.ElideRight
-            }
-            StyledText {
-                Layout.fillWidth: true
                 visible: !WeatherService.dataAvailable
                 text: WeatherService.isLoading ? "Fetching weather…" : "Weather unavailable"
                 color: root.shellPalette.overSurfaceVariant
                 font.pixelSize: Styling.fontSize(-1)
+                wrapMode: Text.WordWrap
             }
         }
     }
@@ -208,7 +205,7 @@ RowLayout {
                                 enableBorder: false
                                 visible: day.current
                             }
-                            StyledText {
+                            DeckLabel {
                                 anchors.centerIn: parent
                                 text: day.shownNumber
                                 color: day.current ? Styling.srItem("primarycontainer", root.shellPalette) : day.inMonth ? root.shellPalette.overBackground : root.shellPalette.overSurfaceVariant

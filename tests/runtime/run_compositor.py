@@ -544,11 +544,11 @@ def exercise(session, source, args, passed):
         session.run(["grim", str(session.root / "occupied-shell.png")])
     if shell and args.style == "deck":
         for page in ("controls", "connections", "battery", "today", "alerts", "tray", "wallpapers", "stats", "power", "media"):
-            # Media playback lives on the Controls page of the dash.
-            expected = "controls" if page == "media" else page
+            # Media and background apps share Controls.
+            expected = {"media": "controls", "tray": "controls", "battery": "power"}.get(page, page)
             session.ipc(shell, "nonchalant", "run", page)
             session.wait(f"deck {page} page opens", lambda: (
-                shell_state()["popupOpen"] and shell_state()["controlMenu"] == ("power" if page == "battery" and shell_state()["controlMenu"] == "power" else expected)))
+                shell_state()["popupOpen"] and shell_state()["controlMenu"] == expected))
             time.sleep(0.7)
             session.run(["grim", str(session.root / f"deck-{page}.png")])
             session.ipc(shell, "nonchalant", "run", page)

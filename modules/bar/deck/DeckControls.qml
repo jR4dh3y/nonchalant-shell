@@ -98,11 +98,12 @@ GridLayout {
                     accent: true
                     controlHeight: Styling.fontSize(0) * 2.6
                     glyph: NetworkService.wifiEnabled ? Icons.wifiHigh : Icons.wifiOff
-                    label: NetworkService.wifiConnected ? NetworkService.activeSsid : "Wi-Fi"
+                    label: NetworkService.wifiConnected ? NetworkService.activeSsid : ""
+                    centerContents: label === ""
                     maximumLabelWidth: width
                     selected: NetworkService.wifiEnabled
                     enabled: !NetworkService.isUpdating
-                    description: "Wi-Fi · Click to turn " + (selected ? "off" : "on") + " · Right-click for networks"
+                    description: "Wi-Fi · Right-click for networks"
                     onClicked: NetworkService.toggleWifi()
                     onSecondaryClicked: root.menuRequested("wifi")
                 }
@@ -115,11 +116,12 @@ GridLayout {
                     accent: true
                     controlHeight: Styling.fontSize(0) * 2.6
                     glyph: BluetoothService.enabled ? Icons.bluetooth : Icons.bluetoothOff
-                    label: BluetoothService.firstConnectedDeviceName || "Bluetooth"
+                    label: BluetoothService.firstConnectedDeviceName || ""
+                    centerContents: label === ""
                     maximumLabelWidth: width
                     selected: BluetoothService.enabled
                     enabled: !BluetoothService.isUpdating
-                    description: "Bluetooth · Click to turn " + (selected ? "off" : "on") + " · Right-click for devices"
+                    description: "Bluetooth · Right-click for devices"
                     onClicked: BluetoothService.toggle()
                     onSecondaryClicked: root.menuRequested("bluetooth")
                 }
@@ -132,7 +134,8 @@ GridLayout {
                     accent: true
                     controlHeight: Styling.fontSize(0) * 2.6
                     glyph: Notifications.silent ? Icons.bellSlash : Icons.bell
-                    label: "Do not disturb"
+                    centerContents: true
+                    description: "Do not disturb"
                     maximumLabelWidth: width
                     selected: Notifications.silent
                     onClicked: Notifications.toggleSilent()
@@ -146,7 +149,8 @@ GridLayout {
                     accent: true
                     controlHeight: Styling.fontSize(0) * 2.6
                     glyph: Icons.nightLight
-                    label: "Night light"
+                    centerContents: true
+                    description: "Night light"
                     maximumLabelWidth: width
                     selected: NightLightService.active
                     onClicked: NightLightService.toggle()
@@ -158,8 +162,6 @@ GridLayout {
             objectName: "deckPlaybackSection"
             Layout.fillWidth: true
             visible: MprisController.activePlayer !== null
-            title: "Now playing"
-            glyph: Icons.player
             order: 2
             DeckMedia {
                 objectName: "deckMedia"
@@ -171,52 +173,58 @@ GridLayout {
             objectName: "deckDeviceSection"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            title: "Output"
-            glyph: Icons.speakerHigh
+            Layout.maximumHeight: outputs.implicitHeight + padding * 2
             order: 3
-            headerData: DeckAction {
-                objectName: "deckMixer"
-                kind: DeckAction.Icon
-                controlHeight: Styling.fontSize(0) * 1.7
-                glyph: Icons.faders
-                description: "Per-app volume"
-                onClicked: root.settingsRequested("audio")
-            }
-            // Only the device list scrolls; the heading and mixer stay put.
-            ScrollView {
-                objectName: "deckOutputDevices"
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumHeight: Styling.fontSize(0) * 2
-                contentWidth: availableWidth
-                clip: true
-                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                ColumnLayout {
-                    width: parent.width
-                    spacing: Styling.fontSize(0) * 0.2
-                    Repeater {
-                        model: Audio.outputDevices
-                        DeckAction {
-                            required property PwNode modelData
-                            objectName: "deckOutputDevice-" + (modelData?.id ?? "")
-                            Layout.fillWidth: true
-                            controlHeight: Styling.fontSize(0) * 1.9
-                            label: Audio.friendlyDeviceName(modelData)
-                            glyph: modelData === Audio.sink ? Icons.check : Icons.speakerHigh
-                            selected: modelData === Audio.sink
-                            accent: true
-                            maximumLabelWidth: width
-                            onClicked: if (modelData) Audio.setDefaultSink(modelData)
+                ScrollView {
+                    id: devices
+                    objectName: "deckOutputDevices"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: Styling.fontSize(0) * 2
+                    contentWidth: availableWidth
+                    clip: true
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    ColumnLayout {
+                        id: outputs
+                        width: devices.availableWidth
+                        spacing: Styling.fontSize(0) * 0.2
+                        Repeater {
+                            model: Audio.outputDevices
+                            DeckAction {
+                                required property PwNode modelData
+                                objectName: "deckOutputDevice-" + (modelData?.id ?? "")
+                                Layout.fillWidth: true
+                                controlHeight: Styling.fontSize(0) * 1.9
+                                label: Audio.friendlyDeviceName(modelData)
+                                glyph: modelData === Audio.sink ? Icons.check : Icons.speakerHigh
+                                selected: modelData === Audio.sink
+                                accent: true
+                                maximumLabelWidth: width
+                                onClicked: if (modelData) Audio.setDefaultSink(modelData)
+                            }
+                        }
+                        StyledText {
+                            visible: Audio.outputDevices.length === 0
+                            text: "No output devices"
+                            color: root.shellPalette.overSurfaceVariant
+                            font.pixelSize: Styling.fontSize(-1)
                         }
                     }
-                    StyledText {
-                        visible: Audio.outputDevices.length === 0
-                        text: "No output devices"
-                        color: root.shellPalette.overSurfaceVariant
-                        font.pixelSize: Styling.fontSize(-1)
-                    }
+                }
+                DeckAction {
+                    Layout.alignment: Qt.AlignTop
+                    objectName: "deckMixer"
+                    kind: DeckAction.Icon
+                    controlHeight: Styling.fontSize(0) * 1.7
+                    glyph: Icons.faders
+                    description: "Per-app volume"
+                    onClicked: root.settingsRequested("audio")
                 }
             }
         }
+        Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
     }
 }

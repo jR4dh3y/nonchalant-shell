@@ -26,8 +26,8 @@ FocusScope {
     readonly property bool sampling: isOpen && mode === "stats"
     readonly property real em: Styling.fontSize(0)
     readonly property real gap: em * 0.5
-    readonly property list<string> pages: ["controls", "connections", "today", "alerts", "tray"]
-        .concat(Battery.available ? ["battery"] : [], AgentUsage.enabled ? ["usage"] : [], ["stats", "wallpapers", "power"])
+    readonly property list<string> pages: ["controls", "connections", "today", "alerts"]
+        .concat(AgentUsage.enabled ? ["usage"] : [], ["stats", "wallpapers", "power"])
     readonly property real preferredWidth: em * 52
     readonly property real preferredHeight: em * 31
     readonly property bool compactRail: width < em * 40
@@ -43,17 +43,10 @@ FocusScope {
     z: 1000
 
     function pageLabel(page: string): string {
-        return ({ controls: "Controls", connections: "Network", today: "Today", alerts: "Inbox", tray: "Tray", wallpapers: "Wallpapers", stats: "Resources", battery: "Battery", power: "Power", usage: "Usage" })[page] ?? "";
+        return ({ controls: "Controls", connections: "Network", today: "Today", alerts: "Inbox", wallpapers: "Wallpapers", stats: "Resources", power: "Power", usage: "Usage" })[page] ?? "";
     }
     function pageIcon(page: string): string {
-        return ({ controls: Icons.faders, connections: Icons.wifiHigh, today: Icons.clock, alerts: Icons.bell, tray: Icons.dotsThree, wallpapers: Icons.wallpapers, stats: Icons.cpu, battery: Icons.batteryHigh, power: Icons.power, usage: Icons.gauge })[page] ?? Icons.faders;
-    }
-    Connections {
-        target: Battery
-        function onAvailableChanged() {
-            if (!Battery.available && root.mode === "battery" && root.isOpen)
-                root.showPage("power");
-        }
+        return ({ controls: Icons.faders, connections: Icons.wifiHigh, today: Icons.clock, alerts: Icons.bell, wallpapers: Icons.wallpapers, stats: Icons.cpu, power: Icons.power, usage: Icons.gauge })[page] ?? Icons.faders;
     }
     Connections {
         target: AgentUsage
@@ -257,10 +250,8 @@ FocusScope {
                         case "connections": return connections;
                         case "today": return today;
                         case "alerts": return inbox;
-                        case "tray": return tray;
                         case "stats": return resources;
                         case "wallpapers": return wallpapers;
-                        case "battery": return battery;
                         case "power": return power;
                         case "usage": return usage;
                         default: return controls;
@@ -278,21 +269,44 @@ FocusScope {
             }
         }
     }
-    Component { id: controls; DeckControls { screen: root.screen; pageWidth: root.pageWidth; onSettingsRequested: page => root.openSettings(page); onMenuRequested: page => root.bar.openControlMenu(page) } }
+    Component {
+        id: controls
+        ColumnLayout {
+            spacing: root.gap
+            DeckControls {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: apps.menu === null
+                screen: root.screen
+                pageWidth: root.pageWidth
+                onSettingsRequested: page => root.openSettings(page)
+                onMenuRequested: page => root.bar.openControlMenu(page)
+            }
+            DeckTray {
+                id: apps
+                Layout.fillWidth: true
+                Layout.fillHeight: menu !== null
+                visible: items.length > 0
+                onActionTriggered: root.close()
+            }
+        }
+    }
     Component { id: connections; DeckConnections { bluetooth: root.tab === "bluetooth"; onTabRequested: tab => root.bar.openControlMenu(tab); onSettingsRequested: page => root.openSettings(page) } }
     Component { id: today; DeckCalendar { today: root.currentDate } }
     Component { id: inbox; DeckInbox {} }
-    Component { id: tray; DeckTray { onActionTriggered: root.close() } }
     Component { id: wallpapers; DeckWallpapers { screen: root.screen } }
     Component { id: resources; DeckResources {} }
-    Component { id: battery; DeckBattery {} }
     Component { id: power; DeckPower { onActionRequested: action => root.executePower(action) } }
     Component {
         id: usage
-        AgentUsagePanel {
-            opened: root.isOpen
-            screenName: root.screen.name
-            onCloseRequested: root.close()
+        DeckCard {
+            AgentUsagePanel {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                opened: root.isOpen
+                screenName: root.screen.name
+                onCloseRequested: root.close()
+            }
         }
     }
 }

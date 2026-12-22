@@ -102,7 +102,7 @@ Button {
                 horizontalAlignment: Text.AlignHCenter
                 Layout.alignment: Qt.AlignCenter
             }
-            StyledText {
+            DeckLabel {
                 objectName: root.objectName + "-label"
                 visible: root.label !== ""
                 Layout.minimumWidth: 0
@@ -116,7 +116,7 @@ Button {
                 horizontalAlignment: root.labelAlignment
                 verticalAlignment: Text.AlignVCenter
             }
-            StyledText {
+            DeckLabel {
                 objectName: root.objectName ? root.objectName + "-detail" : ""
                 visible: root.detail !== ""
                 text: root.detail

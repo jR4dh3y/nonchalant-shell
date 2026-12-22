@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import Quickshell
 import qs.config
 import qs.modules.components
-import qs.modules.globals
 import qs.modules.services
 import qs.modules.theme
 
@@ -20,14 +19,12 @@ FocusScope {
     required property bool bottomEdge
     property real progress: open ? 1 : 0
     readonly property Item hitbox: progress > 0.001 ? frame : null
-    readonly property bool projects: GlobalStates.launcherMode === "projects"
     readonly property string query: search.text.trim()
     readonly property real em: Styling.fontSize(0)
     readonly property real gap: em * 0.5
     property list<var> apps: []
-    property list<string> projectPaths: []
-    readonly property list<var> frequent: query === "" && !projects ? apps.filter(app => UsageTracker.usageData[app.id]?.count > 0).slice(0, 4) : []
-    readonly property list<var> resultsModel: projects ? projectPaths : query !== "" ? apps
+    readonly property list<var> frequent: query === "" ? apps.filter(app => UsageTracker.usageData[app.id]?.count > 0).slice(0, 4) : []
+    readonly property list<var> resultsModel: query !== "" ? apps
         : apps.slice().sort((a, b) => a.name.localeCompare(b.name))
     readonly property int resultCount: resultsModel.length
     property int selectedIndex: 0
@@ -36,8 +33,7 @@ FocusScope {
     visible: progress > 0.001
 
     function refresh(): void {
-        if (root.projects) root.projectPaths = ProjectPickerService.fuzzyFilter(root.query);
-        else root.apps = root.query === "" ? AppSearch.getAllApps() : AppSearch.fuzzyQuery(root.query);
+        root.apps = root.query === "" ? AppSearch.getAllApps() : AppSearch.fuzzyQuery(root.query);
         root.selectedIndex = 0;
         results.positionViewAtBeginning();
     }
@@ -52,35 +48,19 @@ FocusScope {
     }
     function activate(index: int): void {
         if (index < 0 || index >= root.resultCount) return;
-        if (root.projects) {
-            if (ProjectPickerService.openProject(root.projectPaths[index])) root.close();
-        } else root.launchApp(root.resultsModel[index]);
+        root.launchApp(root.resultsModel[index]);
     }
     function move(step: int): void {
         if (root.resultCount === 0) return;
         root.selectedIndex = Math.max(0, Math.min(root.resultCount - 1, root.selectedIndex + step));
         results.positionViewAtIndex(root.selectedIndex, ListView.Contain);
     }
-    function setMode(mode: string): void {
-        if (GlobalStates.launcherMode === mode) return;
-        GlobalStates.launcherMode = mode;
-    }
     onOpenChanged: if (open) prepare()
     Component.onCompleted: if (open) prepare()
     function prepare(): void {
         search.clear();
-        if (root.projects) ProjectPickerService.refresh();
         root.refresh();
         Qt.callLater(() => { if (root.open) search.forceActiveFocus(); });
-    }
-    onProjectsChanged: {
-        if (root.projects) ProjectPickerService.refresh();
-        root.refresh();
-        Qt.callLater(() => { if (root.open) search.forceActiveFocus(); });
-    }
-    Connections {
-        target: ProjectPickerService
-        function onProjectsUpdated(): void { if (root.projects) root.refresh(); }
     }
     Connections {
         target: UsageTracker
@@ -121,7 +101,6 @@ FocusScope {
 
             DeckCard {
                 objectName: "deckLauncherSearch"
-                variant: "internalbg"
                 Layout.fillWidth: true
                 order: -1
                 padding: root.em * 0.35
@@ -138,7 +117,7 @@ FocusScope {
                         id: search
                         objectName: "deckLauncherInput"
                         Layout.fillWidth: true
-                        placeholderText: root.projects ? "Open a project…" : "Search apps…"
+                        placeholderText: "Search apps…"
                         placeholderTextColor: root.shellPalette.overSurfaceVariant
                         Accessible.name: placeholderText
                         color: root.shellPalette.overBackground
@@ -152,30 +131,10 @@ FocusScope {
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_PageDown) root.move(6);
                             else if (event.key === Qt.Key_PageUp) root.move(-6);
-                            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) root.setMode(root.projects ? "apps" : "projects");
                             else if (event.key === Qt.Key_Escape) root.close();
                             else return;
                             event.accepted = true;
                         }
-                    }
-                    DeckAction {
-                        objectName: "deckLauncherApps"
-                        accent: true
-                        centerContents: true
-                        controlHeight: root.em * 1.8
-                        label: "Apps"
-                        selected: !root.projects
-                        onClicked: root.setMode("apps")
-                    }
-                    DeckAction {
-                        objectName: "deckLauncherProjects"
-                        accent: true
-                        centerContents: true
-                        controlHeight: root.em * 1.8
-                        label: "Projects"
-                        description: "Projects · Tab"
-                        selected: root.projects
-                        onClicked: root.setMode("projects")
                     }
                 }
             }
@@ -276,14 +235,10 @@ FocusScope {
                         required property var modelData
                         required property int index
                         readonly property bool current: index === root.selectedIndex
-                        // Rows decide by their own data: the model and mode change in separate steps.
-                        readonly property bool project: typeof modelData === "string"
-                        readonly property string name: project ? ProjectPickerService.projectName(modelData) : (modelData?.name ?? "")
-                        readonly property string detail: project ? ProjectPickerService.displayPath(modelData) : ""
-                        readonly property string projectIcon: project ? ProjectPickerService.projectIcon(modelData) : ""
+                        readonly property string name: modelData?.name ?? ""
                         objectName: "deckLauncherRow-" + index
                         width: results.width
-                        implicitHeight: root.em * (row.project ? 3.3 : 2.7)
+                        implicitHeight: root.em * 2.7
                         hoverEnabled: true
                         Accessible.name: name
                         leftPadding: root.em * 0.5
@@ -311,8 +266,7 @@ FocusScope {
                                 Image {
                                     id: rowIcon
                                     anchors.fill: parent
-                                    source: row.project ? (row.projectIcon !== "" ? encodeURI("file://" + row.projectIcon) : "")
-                                        : DeckActions.iconSource(row.modelData?.icon ?? "")
+                                    source: DeckActions.iconSource(row.modelData?.icon ?? "")
                                     sourceSize.width: width * 2
                                     sourceSize.height: height * 2
                                     fillMode: Image.PreserveAspectFit
@@ -322,31 +276,18 @@ FocusScope {
                                 StyledText {
                                     anchors.centerIn: parent
                                     visible: !rowIcon.visible
-                                    text: row.project ? Icons.folder : Icons.apps
+                                    text: Icons.apps
                                     font.family: Icons.font
                                     font.pixelSize: Styling.fontSize(2)
                                     color: row.current ? Styling.srItem("primarycontainer", root.shellPalette) : root.shellPalette.overSurfaceVariant
                                 }
                             }
-                            ColumnLayout {
+                            DeckLabel {
                                 Layout.fillWidth: true
-                                spacing: 0
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    text: row.name
-                                    elide: Text.ElideRight
-                                    font.weight: row.current ? Font.DemiBold : Font.Medium
-                                    color: row.current ? Styling.srItem("primarycontainer", root.shellPalette) : root.shellPalette.overBackground
-                                }
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    visible: row.project && text !== ""
-                                    text: row.detail
-                                    elide: row.project ? Text.ElideLeft : Text.ElideRight
-                                    font.pixelSize: Styling.fontSize(-3)
-                                    color: row.current ? Styling.srItem("primarycontainer", root.shellPalette) : root.shellPalette.overSurfaceVariant
-                                    opacity: row.current ? 0.8 : 1
-                                }
+                                text: row.name
+                                elide: Text.ElideRight
+                                font.weight: row.current ? Font.DemiBold : Font.Medium
+                                color: row.current ? Styling.srItem("primarycontainer", root.shellPalette) : root.shellPalette.overBackground
                             }
                         }
                     }
@@ -354,7 +295,7 @@ FocusScope {
                 StyledText {
                     Layout.fillWidth: true
                     visible: root.resultCount === 0
-                    text: root.projects ? (ProjectPickerService.scanning ? "Looking for projects…" : "No matching projects") : "No matching apps"
+                    text: "No matching apps"
                     horizontalAlignment: Text.AlignHCenter
                     color: root.shellPalette.overSurfaceVariant
                 }

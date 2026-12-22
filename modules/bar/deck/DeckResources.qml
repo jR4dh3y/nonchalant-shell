@@ -1,16 +1,20 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
 import qs.modules.components
 import qs.modules.services
 import qs.modules.theme
 
 // Same channel grammar as Controls, read-only: meters on the left, detail rack on the right.
-RowLayout {
+GridLayout {
     id: root
     readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
     readonly property bool sampled: SystemResources.cpuModel !== "" || SystemResources.ramTotal > 0
-    spacing: Styling.fontSize(0) * 0.5
+    readonly property bool stacked: width < Styling.fontSize(0) * 29
+    columns: stacked ? 1 : 2
+    columnSpacing: Styling.fontSize(0) * 0.5
+    rowSpacing: columnSpacing
 
     function gigabytes(kilobytes: real): string {
         return (kilobytes / 1048576).toFixed(1);
@@ -22,17 +26,19 @@ RowLayout {
 
     DeckCard {
         objectName: "deckMeterCard"
+        Layout.fillWidth: root.stacked
+        Layout.preferredHeight: root.stacked ? root.height * 0.45 : -1
         Layout.fillHeight: true
-        title: "Load"
-        glyph: Icons.cpu
         order: 0
         RowLayout {
             objectName: "deckMeters"
+            Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: Styling.fontSize(0) * 0.25
             DeckChannel {
                 objectName: "deckMeterCpu"
                 Layout.fillHeight: true
+                Layout.fillWidth: root.stacked
                 Layout.preferredWidth: Styling.fontSize(0) * 4.4
                 interactive: false
                 label: "CPU"
@@ -44,6 +50,7 @@ RowLayout {
             DeckChannel {
                 objectName: "deckMeterMemory"
                 Layout.fillHeight: true
+                Layout.fillWidth: root.stacked
                 Layout.preferredWidth: Styling.fontSize(0) * 4.4
                 interactive: false
                 label: "Memory"
@@ -56,6 +63,7 @@ RowLayout {
                 objectName: "deckMeterGpu"
                 visible: SystemResources.gpuDetected
                 Layout.fillHeight: true
+                Layout.fillWidth: root.stacked
                 Layout.preferredWidth: Styling.fontSize(0) * 4.4
                 interactive: false
                 label: "GPU"
@@ -67,6 +75,7 @@ RowLayout {
                 objectName: "deckMeterHeat"
                 visible: !SystemResources.gpuDetected
                 Layout.fillHeight: true
+                Layout.fillWidth: root.stacked
                 Layout.preferredWidth: Styling.fontSize(0) * 4.4
                 interactive: false
                 label: "Heat"
@@ -80,58 +89,94 @@ RowLayout {
         }
     }
 
-    DeckCard {
+    component Reading: RowLayout {
+        required property string name
+        required property string value
+        Layout.fillWidth: true
+        DeckLabel {
+            text: parent.name
+            color: root.shellPalette.overSurfaceVariant
+            font.pixelSize: Styling.fontSize(-2)
+        }
+        DeckLabel {
+            Layout.fillWidth: true
+            text: parent.value
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideLeft
+            font.pixelSize: Styling.fontSize(-2)
+            font.weight: Font.Medium
+        }
+    }
+
+    ScrollView {
         id: rack
-        title: "System"
-        glyph: Icons.gpu
         objectName: "deckResourceRack"
         Layout.fillWidth: true
         Layout.fillHeight: true
-        order: 1
-        StyledText {
-            Layout.fillWidth: true
-            text: SystemResources.cpuModel || "Reading system information…"
-            font.weight: Font.DemiBold
-            font.pixelSize: Styling.fontSize(-1)
-            wrapMode: Text.WordWrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-        }
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 2
-            columnSpacing: Styling.fontSize(0)
-            rowSpacing: Styling.fontSize(0) * 0.35
-            Repeater {
-                model: [
-                    { name: "Clock", value: SystemResources.cpuFrequency > 0 ? (SystemResources.cpuFrequency / 1000).toFixed(2) + " GHz" : "—" },
-                    { name: "CPU heat", value: SystemResources.cpuTemp >= 0 ? SystemResources.cpuTemp + " °C" : "—" },
-                    { name: "Memory", value: SystemResources.ramTotal > 0 ? root.gigabytes(SystemResources.ramUsed) + " / " + root.gigabytes(SystemResources.ramTotal) + " GB" : "—" },
-                    { name: "GPU", value: SystemResources.gpuDetected ? (SystemResources.gpuNames[0] ?? SystemResources.gpuVendor) : "Not detected" },
-                    { name: "Download", value: root.rate(SystemResources.networkDownloadSpeed) },
-                    { name: "Upload", value: root.rate(SystemResources.networkUploadSpeed) }
-                ]
-                RowLayout {
-                    id: reading
-                    required property var modelData
-                    Layout.columnSpan: 2
+        Layout.minimumHeight: 0
+        clip: true
+        contentWidth: availableWidth
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ColumnLayout {
+            width: rack.availableWidth
+            spacing: root.rowSpacing
+            DeckCard {
+                Layout.fillWidth: true
+                order: 1
+                DeckLabel {
                     Layout.fillWidth: true
-                    StyledText {
-                        text: reading.modelData.name
-                        color: root.shellPalette.overSurfaceVariant
-                        font.pixelSize: Styling.fontSize(-2)
-                    }
-                    StyledText {
+                    text: SystemResources.cpuModel || "Reading system information…"
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Reading {
+                    name: "Clock"
+                    value: SystemResources.cpuFrequency > 0 ? (SystemResources.cpuFrequency / 1000).toFixed(2) + " GHz" : "—"
+                }
+                Reading {
+                    name: "Temperature"
+                    value: SystemResources.cpuTemp >= 0 ? SystemResources.cpuTemp + " °C" : "—"
+                }
+                Reading {
+                    name: "Memory"
+                    value: SystemResources.ramTotal > 0 ? root.gigabytes(SystemResources.ramUsed) + " / " + root.gigabytes(SystemResources.ramTotal) + " GB" : "—"
+                }
+            }
+            Repeater {
+                model: SystemResources.gpuCount
+                DeckCard {
+                    id: gpu
+                    required property int index
+                    readonly property real total: SystemResources.gpuVramTotal[index] ?? 0
+                    readonly property int temperature: SystemResources.gpuTemps[index] ?? -1
+                    objectName: "deckGpu-" + index
+                    Layout.fillWidth: true
+                    order: 2 + index
+                    DeckLabel {
                         Layout.fillWidth: true
-                        text: reading.modelData.value
-                        horizontalAlignment: Text.AlignRight
-                        elide: Text.ElideLeft
-                        font.pixelSize: Styling.fontSize(-2)
-                        font.weight: Font.Medium
+                        text: SystemResources.gpuNames[gpu.index] || "GPU " + (gpu.index + 1)
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    Reading {
+                        name: "Load"
+                        value: Math.round(SystemResources.gpuUsages[gpu.index] ?? 0) + "%"
+                            + (gpu.temperature >= 0 ? " · " + gpu.temperature + " °C" : "")
+                    }
+                    Reading {
+                        visible: gpu.total > 0
+                        name: "VRAM"
+                        value: root.gigabytes((SystemResources.gpuVramUsed[gpu.index] ?? 0) / 1024)
+                            + " / " + root.gigabytes(gpu.total / 1024) + " GB"
                     }
                 }
             }
+            DeckCard {
+                Layout.fillWidth: true
+                order: 2 + SystemResources.gpuCount
+                Reading { name: "Download"; value: root.rate(SystemResources.networkDownloadSpeed) }
+                Reading { name: "Upload"; value: root.rate(SystemResources.networkUploadSpeed) }
+            }
         }
-        Item { Layout.fillHeight: true }
     }
 }

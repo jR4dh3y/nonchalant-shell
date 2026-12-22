@@ -116,6 +116,7 @@ ColumnLayout {
         }
     }
     Item {
+        visible: root.interactive
         Layout.alignment: Qt.AlignHCenter
         Layout.preferredWidth: Styling.fontSize(0) * 2
         Layout.preferredHeight: Styling.fontSize(0) * 2
@@ -130,6 +131,8 @@ ColumnLayout {
             selected: root.muted
             onClicked: root.muteRequested()
         }
+        HoverHandler { id: iconHover; enabled: !root.muteCapable }
+        StyledToolTip { show: iconHover.hovered; tooltipText: root.label }
         StyledText {
             objectName: root.objectName + "-icon"
             anchors.centerIn: parent
@@ -144,6 +147,7 @@ ColumnLayout {
     StyledText {
         Layout.alignment: Qt.AlignHCenter
         Layout.maximumWidth: Styling.fontSize(0) * 5.5
+        visible: !root.interactive
         text: root.label
         elide: Text.ElideRight
         font.pixelSize: Styling.fontSize(-3)

@@ -10,26 +10,24 @@ Deck keeps the compact workspace, window, and status strips. At the default 14px
 
 Click the faders beside the clock to open Controls or close the drawer. Click any status item to open its page in the same drawer. The rail stays in place as you switch pages. Settings sits at the bottom. On outputs narrower than about 40 font sizes the rail keeps only its icons, and Controls stacks its rack below the levels when the page is too narrow for both.
 
-The drawer keeps the same size across pages.
+The drawer keeps the same size across pages. On narrow screens, Resources stacks the meters above the device cards.
 
 | Page | Cards |
 | --- | --- |
-| Controls | Levels (Output, Mic, and Display faders) · Quick toggles (Wi-Fi, Bluetooth, Do not disturb, Night light) · Now playing, when a player exists · Output devices with a per-app volume shortcut |
+| Controls | Levels (Output, Mic, and Display faders) · Quick toggles (Wi-Fi, Bluetooth, Do not disturb, Night light) · Now playing, when a player exists · Output devices with a per-app volume shortcut · Tray apps and their menus |
 | Network | Wi-Fi/Bluetooth toolbar with radio, scan, and settings · Current connection · Available networks or devices |
 | Today | Date · Weather · Month |
 | Inbox | Header with Do not disturb and Clear all · one card per notification |
-| Tray | Header with Back · background apps and menus |
 | Wallpapers | Search · thumbnail grid |
-| Resources | Load meters · System details |
-| Battery | Charge, remaining time and power profiles when a battery is present |
+| Resources | Load meters · CPU and memory · Per-GPU readings · Network rates |
 | Usage | Enabled agent usage meters |
-| Power | Lock, Sleep, Hibernate, Log out, Restart and Shut down |
+| Power | Charge and power profiles when available · Lock, Sleep, Hibernate, Log out, Restart and Shut down |
 
 The drawer never scrolls as a whole. Toolbars, current connections, and headers stay fixed. Only lists such as available networks, output devices, notifications, tray menus, and wallpapers scroll inside their own cards.
 
 Quick toggles fill with the primary color when on. Right-click Wi-Fi or Bluetooth to open its Network tab. The month card divides its full height between the displayed weeks. Days from adjacent months are muted, and the current week has a band.
 
-![Controls](../assets/demos/deck-controls.png)
+Hover over an icon for its action. Connected devices and networks keep their names. The battery indicator opens Power and replaces the power button when visible.
 
 ![Today](../assets/demos/deck-today.png)
 
@@ -41,11 +39,9 @@ Log out, Restart, and Shut down need a second click within three seconds. Cancel
 
 ![Power](../assets/demos/deck-power.png)
 
-![Battery](../assets/demos/deck-battery.png)
-
 ## Launcher
 
-Deck replaces the centered run menu with its own launcher. It unrolls under the bar's launcher button, or above it on bottom bars. Search stays pinned in its own card. With an empty search, up to four frequently used apps appear above the alphabetical app list. While you type, the list shows results. Tab switches between Apps and Projects. Up/Down, Page Up/Page Down, and Enter work from the search field, and Escape closes.
+Deck replaces the centered run menu with its own launcher. It unrolls under the bar's launcher button, or above it on bottom bars. Search stays pinned in its own card. With an empty search, up to four frequently used apps appear above the alphabetical app list. While you type, the list shows results. Up/Down, Page Up/Page Down, and Enter work from the search field, and Escape closes.
 
 ## Motion
 
@@ -74,10 +70,10 @@ Use `qs ipc call nonchalant run <command>`:
 | `connections`, `network`, `wifi`, `bluetooth` | Network page and requested tab |
 | `today`, `calendar`, `datetime`, `weather` | Today page |
 | `alerts`, `notifications` | Inbox page |
-| `tray` | Tray page |
+| `tray` | Controls page |
 | `wallpapers`, `wallpaper` | Wallpapers page |
 | `stats`, `resources`, `system-monitor` | Resources page |
-| `battery`, `powerprofile` | Battery page, or Power when no battery exists |
+| `battery`, `powerprofile` | Power page |
 | `power`, `powermenu` | Power page |
 | `launcher` | Deck launcher |
 | `windows` | Native overview, with an explicit unsupported result on compositors without one |
@@ -92,7 +88,7 @@ Run the focused fixture with:
 python3 -m unittest tests.e2e.test_deck_runtime
 ```
 
-It checks the populated bar at several widths and both edges, drawer geometry for every route, rail switching with stable drawer geometry, the rail indicator, narrow outputs with stacked and side-by-side Controls, compositor focus release, Ctrl+Tab navigation, network list scrolling with a pinned toolbar and current connection, password handling, calendar rollover and the final week, faders and notification actions, power confirmation, launcher placement, Frequent ordering after usage changes, focus, and mode switching, overview dispatch without a bar controller, and sampling lifetime. Set `DECK_TEST_PYTHON` to a Python environment with `dbus-next` to include real private-bus tray menu dispatch.
+It checks the populated bar at several widths and both edges, drawer geometry for every route, rail switching with stable drawer geometry, the rail indicator, narrow outputs with stacked and side-by-side Controls, compositor focus release, Ctrl+Tab navigation, network list scrolling with a pinned toolbar and current connection, password handling, calendar rollover and the final week, faders and notification actions, power confirmation, launcher placement, Frequent ordering after usage changes, focus, and app-only search, overview dispatch without a bar controller, and sampling lifetime. Set `DECK_TEST_PYTHON` to a Python environment with `dbus-next` to include real private-bus tray menu dispatch.
 
 Run the complete shell on a disposable compositor with:
 
