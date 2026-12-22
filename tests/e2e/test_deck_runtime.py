@@ -244,10 +244,13 @@ ShellRoot {
                 check(item("deckMonth").width < drawer.pageWidth * 0.7, "calendar stays beside the weather")
                 check(item("deckTodayWeather").height > drawer.height / 2, "weather scene has space below the date")
                 const railWidth = drawer.railWidth
+                const skyWidth = item("deckTodayWeather").width
                 Config.bar.deckIconsOnly = true
                 tryCompare(item("deckPage-today"), "label", "")
                 check(drawer.railWidth < railWidth, "icon rail frees page width")
                 compare(item("deckPage-today").Accessible.name, "Today")
+                waitForRendering(content)
+                check(Math.abs(item("deckTodayWeather").width - skyWidth) < 2, "weather width is independent of rail labels")
                 Config.bar.deckIconsOnly = false
                 tryCompare(item("deckPage-today"), "label", "Today")
                 const lastDay = item("deckCalendarDay-" + item("deckCalendar").daysInMonth)
@@ -476,6 +479,16 @@ ShellRoot {
                     const strip = item(channel + "-slider").mapToItem(item("deckDrawer"), 0, 0)
                     check(strip.y >= 0 && strip.y + item(channel + "-slider").height <= item("deckDrawer").height, channel + " fits in the fixed drawer")
                 }
+                const devices = item("deckOutputDevices")
+                const faderHeight = slider.height
+                const section = item("deckDeviceSection")
+                const initialHeight = section.height
+                const extraRows = Qt.createQmlObject('import QtQuick; Item { implicitHeight: 800 }', devices.contentChildren[0])
+                tryVerify(() => section.height > initialHeight && devices.contentHeight > devices.height)
+                compare(slider.height, faderHeight)
+                extraRows.destroy()
+                tryCompare(section, "height", initialHeight)
+                compare(slider.height, faderHeight)
                 const before = Audio.sink.audio.volume
                 mouseWheel(slider, slider.width / 2, slider.height / 2, 0, -120)
                 tryVerify(() => Audio.sink.audio.volume < before, 2000, "custom fader wheel changes output")

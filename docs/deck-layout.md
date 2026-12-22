@@ -8,7 +8,7 @@ Deck keeps the compact workspace, window, and status strips. At the default 14px
 
 ## One drawer
 
-Click the faders beside the clock to open Controls or close the drawer. Click any status item to open its page in the same drawer. The rail stays in place as you switch pages. Settings sits at the bottom. Turn on **Icons only in Deck sidebar** in the Bar settings to hide the names. Narrow outputs switch to icons automatically. Controls gives the faders a full row when there is no active player and at most one output, or when the page is too narrow for two columns.
+Click the faders beside the clock to open Controls or close the drawer. Click any status item to open its page in the same drawer. The rail stays in place as you switch pages. Settings sits at the bottom. Turn on **Icons only in Deck sidebar** in the Bar settings to hide the names. Narrow outputs switch to icons automatically. Controls keeps the faders in a narrow group beside the output list. Only the available width determines when they stack above it.
 
 The drawer keeps the same size across pages. On narrow screens, Resources stacks the meters above the device cards.
 
@@ -25,7 +25,7 @@ The drawer keeps the same size across pages. On narrow screens, Resources stacks
 
 The drawer never scrolls as a whole. Toolbars, current connections, and headers stay fixed. Only lists such as available networks, output devices, notifications, tray menus, and wallpapers scroll inside their own cards.
 
-Quick toggles fill with the primary color when on. Right-click Wi-Fi or Bluetooth to open its Network tab. Today places the date and a weather scene beside the month, stacking them above the calendar on narrow displays. The scene follows local daylight and current conditions. Days from adjacent months are muted, and the current week has a band.
+Quick toggles fill with the primary color when on. Right-click Wi-Fi or Bluetooth to open its Network tab. Today places the date and a weather scene beside the month, stacking them above the calendar on narrow displays. The scene follows local daylight and current conditions. A five-day forecast sits below the current month when space and data are available. Days from adjacent months are muted, and the current week has a band.
 
 Hover over an icon for its action. Connected devices and networks keep their names. The battery indicator opens Power and replaces the power button when visible.
 
@@ -35,7 +35,7 @@ Hover over an icon for its action. Connected devices and networks keep their nam
 
 ## Power
 
-The charge bar glows from left to right only while charging and with motion enabled. Log out, Restart, and Shut down need a second click within three seconds. Cancel, Escape, closing, or switching pages clears the confirmation.
+A single wave catches the light along its crest while charging with motion enabled. Log out, Restart, and Shut down need a second click within three seconds. Cancel, Escape, closing, or switching pages clears the confirmation.
 
 ![Power](../assets/demos/deck-power.png)
 

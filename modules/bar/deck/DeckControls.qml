@@ -9,7 +9,7 @@ import qs.modules.components
 import qs.modules.services
 import qs.modules.theme
 
-// Give the faders a full row when there is no media or device list to browse.
+// Device hotplug changes the scrollable list, never the fader geometry.
 GridLayout {
     id: root
     readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
@@ -18,14 +18,13 @@ GridLayout {
     required property real pageWidth
     signal menuRequested(string page)
     signal settingsRequested(string page)
-    readonly property bool sparse: !MprisController.activePlayer && Audio.outputDevices.length <= 1
-    readonly property bool stacked: sparse || pageWidth < Styling.fontSize(0) * 30
+    readonly property bool stacked: pageWidth < Styling.fontSize(0) * 30
     columns: stacked ? 1 : 2
     rowSpacing: Styling.fontSize(0) * 0.5
     columnSpacing: rowSpacing
 
     component LevelCard: DeckCard {
-        Layout.fillWidth: root.stacked
+        Layout.fillWidth: false
         Layout.preferredWidth: Styling.fontSize(0) * 5.4
         Layout.fillHeight: true
         padding: root.columnSpacing
@@ -40,8 +39,9 @@ GridLayout {
 
     RowLayout {
         objectName: "deckChannels"
-        Layout.fillWidth: root.stacked
-        Layout.fillHeight: true
+        Layout.alignment: Qt.AlignHCenter
+        Layout.fillHeight: !root.stacked
+        Layout.preferredHeight: root.stacked ? root.height * 0.42 : -1
         spacing: root.columnSpacing
         LevelCard {
             objectName: "deckOutputCard"
@@ -97,7 +97,7 @@ GridLayout {
     ColumnLayout {
         objectName: "deckRack"
         Layout.fillWidth: true
-        Layout.fillHeight: !root.sparse
+        Layout.fillHeight: true
         spacing: Styling.fontSize(0) * 0.5
 
         DeckCard {
@@ -106,7 +106,7 @@ GridLayout {
             order: 1
             GridLayout {
                 Layout.fillWidth: true
-                columns: root.sparse && root.pageWidth >= Styling.fontSize(0) * 30 ? 4 : 2
+                columns: 2
                 uniformCellWidths: true
                 rowSpacing: Styling.fontSize(0) * 0.4
                 columnSpacing: rowSpacing
@@ -195,6 +195,7 @@ GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.maximumHeight: Math.max(outputs.implicitHeight, Styling.fontSize(0) * 2) + padding * 2
+            Layout.minimumHeight: Styling.fontSize(0) * 2 + padding * 2
             order: 3
             RowLayout {
                 Layout.fillWidth: true
@@ -246,6 +247,6 @@ GridLayout {
                 }
             }
         }
-        Item { visible: !root.sparse; Layout.fillHeight: true; Layout.preferredHeight: 0 }
+        Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
     }
 }

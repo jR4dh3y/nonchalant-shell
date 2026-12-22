@@ -90,22 +90,85 @@ GridLayout {
     }
 
     component Reading: RowLayout {
+        id: reading
         required property string name
+        required property string glyph
         required property string value
+        property real fraction: -1
+        property color accent: root.shellPalette.primary
         Layout.fillHeight: true
         Layout.fillWidth: true
-        DeckLabel {
-            text: parent.name
-            color: root.shellPalette.overSurfaceVariant
-            font.pixelSize: Styling.fontSize(-2)
+        spacing: root.columnSpacing
+        StyledText {
+            text: reading.glyph
+            font.family: Icons.font
+            color: reading.accent
+            Accessible.name: reading.name
+            HoverHandler { id: hint }
+            StyledToolTip { show: hint.hovered; tooltipText: reading.name }
+        }
+        StyledRect {
+            visible: reading.fraction >= 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Styling.fontSize(0) * 0.45
+            radius: Styling.pillRadius(height)
+            variant: "internalbg"
+            enableBorder: false
+            StyledRect {
+                height: parent.height
+                width: parent.width * Math.min(1, Math.max(0, reading.fraction))
+                radius: parent.radius
+                variant: "primary"
+                color: reading.accent
+                enableBorder: false
+                Behavior on width {
+                    enabled: DeckMotion.enabled
+                    NumberAnimation { duration: DeckMotion.resizeDuration; easing.type: DeckMotion.travelEasing }
+                }
+            }
         }
         DeckLabel {
-            Layout.fillWidth: true
-            text: parent.value
-            horizontalAlignment: Text.AlignRight
-            elide: Text.ElideLeft
+            text: reading.value
             font.pixelSize: Styling.fontSize(-2)
             font.weight: Font.Medium
+        }
+    }
+
+    component Traffic: RowLayout {
+        required property string glyph
+        required property real speed
+        required property color accent
+        id: traffic
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        StyledText { text: traffic.glyph; font.family: Icons.font; color: traffic.accent }
+        Canvas {
+            id: chart
+            Layout.fillWidth: true
+            Layout.preferredHeight: Styling.fontSize(0) * 1.4
+            property list<real> history: []
+            Connections {
+                target: SystemResources
+                function onNetworkSampled(): void {
+                    chart.history = chart.history.slice(-31).concat(traffic.speed);
+                    chart.requestPaint();
+                }
+            }
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                const peak = Math.max(1, ...history);
+                ctx.fillStyle = traffic.accent;
+                const step = width / 32;
+                for (let i = 0; i < history.length; ++i) {
+                    const h = Math.max(height * 0.08, height * history[i] / peak);
+                    ctx.fillRect(width - (history.length - i) * step, height - h, step * 0.7, h);
+                }
+            }
+        }
+        DeckLabel {
+            text: root.rate(traffic.speed)
+            font.pixelSize: Styling.fontSize(-2)
         }
     }
 
@@ -132,16 +195,25 @@ GridLayout {
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
-                Reading {
-                    name: "Clock"
-                    value: SystemResources.cpuFrequency > 0 ? (SystemResources.cpuFrequency / 1000).toFixed(2) + " GHz" : "—"
-                }
-                Reading {
-                    name: "Temperature"
-                    value: SystemResources.cpuTemp >= 0 ? SystemResources.cpuTemp + " °C" : "—"
+                RowLayout {
+                    Layout.fillWidth: true
+                    Reading {
+                        name: "Clock"
+                        glyph: Icons.gauge
+                        value: SystemResources.cpuFrequency > 0 ? (SystemResources.cpuFrequency / 1000).toFixed(2) + " GHz" : "—"
+                    }
+                    Reading {
+                        name: "Temperature"
+                        glyph: Icons.thermometer
+                        accent: root.shellPalette.tertiary
+                        value: SystemResources.cpuTemp >= 0 ? SystemResources.cpuTemp + " °C" : "—"
+                    }
                 }
                 Reading {
                     name: "Memory"
+                    glyph: Icons.ram
+                    accent: root.shellPalette.secondary
+                    fraction: SystemResources.ramUsage / 100
                     value: SystemResources.ramTotal > 0 ? root.gigabytes(SystemResources.ramUsed) + " / " + root.gigabytes(SystemResources.ramTotal) + " GB" : "—"
                 }
             }
@@ -164,12 +236,17 @@ GridLayout {
                     }
                     Reading {
                         name: "Load"
+                        glyph: Icons.gpu
+                        fraction: (SystemResources.gpuUsages[gpu.index] ?? 0) / 100
                         value: Math.round(SystemResources.gpuUsages[gpu.index] ?? 0) + "%"
                             + (gpu.temperature >= 0 ? " · " + gpu.temperature + " °C" : "")
                     }
                     Reading {
                         visible: gpu.total > 0
                         name: "VRAM"
+                        glyph: Icons.ram
+                        accent: root.shellPalette.secondary
+                        fraction: (SystemResources.gpuVramUsed[gpu.index] ?? 0) / Math.max(1, gpu.total)
                         value: root.gigabytes((SystemResources.gpuVramUsed[gpu.index] ?? 0) / 1024)
                             + " / " + root.gigabytes(gpu.total / 1024) + " GB"
                     }
@@ -179,8 +256,8 @@ GridLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 order: 2 + SystemResources.gpuCount
-                Reading { name: "Download"; value: root.rate(SystemResources.networkDownloadSpeed) }
-                Reading { name: "Upload"; value: root.rate(SystemResources.networkUploadSpeed) }
+                Traffic { glyph: Icons.arrowDown; speed: SystemResources.networkDownloadSpeed; accent: root.shellPalette.primary }
+                Traffic { glyph: Icons.arrowUp; speed: SystemResources.networkUploadSpeed; accent: root.shellPalette.secondary }
             }
         }
     }

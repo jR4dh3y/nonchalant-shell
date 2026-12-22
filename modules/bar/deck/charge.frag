@@ -19,20 +19,17 @@ void main() {
     float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
     float mask = 1.0 - smoothstep(-max(fwidth(edge), 0.001), 0.0, edge);
 
-    // Two liquid ribbons ride a continuous current. Phase wraps once per pulse.
-    float t = 6.2831853 * u.phase;
-    float x = uv.x * clamp(u.aspect * 0.34, 1.2, 7.0);
-    float swell = sin(x - t) * 0.21 + sin(2.3 * x - 2.0 * t) * 0.08;
-    float front = uv.y - 0.53 - swell;
-    float back = uv.y - 0.37 - 0.19 * sin(1.7 * x - 2.0 * t + 1.2);
-    float crest = exp(-abs(front) * 19.0);
-    float ripple = exp(-abs(back) * 15.0);
-    // A bright head and a longer trailing wake move toward the charged edge.
-    float d = fract(uv.x - u.phase + 0.5 + front * 0.043) - 0.5;
-    float pulse = exp(-abs(d) * (d > 0.0 ? 42.0 : 9.0));
-    vec3 ink = u.tint.rgb * (0.50 + 0.24 * smoothstep(-0.06, 0.06, back)
-        + 0.26 * smoothstep(-0.04, 0.04, front));
-    float light = 0.42 * crest + 0.2 * ripple + pulse * (0.85 + 0.15 * crest);
-    vec3 color = mix(ink, u.gleam.rgb, min(1.0, light));
-    fragColor = vec4(color, 1.0) * mask * u.qt_Opacity;
+    // One travelling surface. A steeper leading slope catches the light.
+    float angle = 6.2831853 * (uv.x - u.phase);
+    float surface = 0.48 - 0.21 * cos(angle) - 0.048 * cos(2.0 * angle + 0.6);
+    float depth = uv.y - surface;
+    float aa = max(fwidth(depth), 0.001);
+    float body = smoothstep(-aa, aa, depth);
+    float slope = 0.21 * sin(angle) + 0.096 * sin(2.0 * angle + 0.6);
+    float specular = exp(-48.0 * (slope - 0.08) * (slope - 0.08));
+    float rim = exp(-abs(depth) * 16.0);
+    float shine = rim * (0.16 + 0.84 * specular * smoothstep(-0.5, 0.9, cos(angle)));
+    vec3 water = u.tint.rgb * (1.06 - 0.30 * max(depth, 0.0));
+    vec3 base = mix(u.tint.rgb * 0.36, water, body);
+    fragColor = vec4(mix(base, u.gleam.rgb, shine), 1.0) * mask * u.qt_Opacity;
 }

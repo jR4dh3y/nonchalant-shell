@@ -22,12 +22,18 @@ DeckCard {
         radius: Styling.radius(-2)
         showDebugControls: false
         sceneOnly: true
+        dayTop: Qt.tint(Qt.darker(root.shellPalette.cyanSource, 1.6), Qt.alpha(root.shellPalette.blueSource, 0.36))
+        dayMid: Qt.tint(Qt.lighter(dayTop, 1.7), Qt.alpha(root.shellPalette.whiteSource, 0.48))
+        dayBot: Qt.tint(eveningBot, Qt.alpha(root.shellPalette.whiteSource, 0.72))
+        readonly property color skyInk: blend.day > 0.55 && !isOvercast ? Qt.darker(dayTop, 3.7) : root.shellPalette.whiteSource
         animationsEnabled: visible && DeckMotion.enabled
 
         // Layered ridges pick up the same dawn, daylight and dusk tones as the sky.
         Canvas {
             anchors.fill: parent
             readonly property color tint: sky.topColor
+            readonly property real daylight: sky.blend.day
+            onDaylightChanged: requestPaint()
             onTintChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -36,7 +42,8 @@ DeckCard {
                 ctx.reset();
                 ctx.scale(width, height);
                 for (let layer = 0; layer < 3; layer++) {
-                    ctx.fillStyle = Qt.darker(tint, 1.05 + layer * 0.48);
+                    const ridge = Qt.darker(Qt.tint(sky.dayMid, Qt.alpha(root.shellPalette.green, layer * 0.24)), 1.1 + layer * 0.74);
+                    ctx.fillStyle = Qt.tint(Qt.darker(tint, 1.05 + layer * 0.48), Qt.alpha(ridge, daylight));
                     ctx.beginPath();
                     ctx.moveTo(0, 1);
                     for (let i = 0; i <= 96; i++) {
@@ -62,13 +69,13 @@ DeckCard {
                 text: Math.round(WeatherService.currentTemp) + "°"
                 font.pixelSize: Styling.fontSize(0) * (root.compact ? 1.25 : 2.4)
                 font.weight: Font.Bold
-                color: root.shellPalette.whiteSource
+                color: sky.skyInk
             }
             DeckLabel {
                 Layout.fillWidth: true
                 text: WeatherService.effectiveWeatherDescription
                 elide: Text.ElideRight
-                color: root.shellPalette.whiteSource
+                color: sky.skyInk
                 font.pixelSize: Styling.fontSize(-1)
             }
         }
