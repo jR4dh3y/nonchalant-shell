@@ -138,6 +138,10 @@ ShellRoot {
                 Config.bar.style = "deck"
                 tryVerify(() => item("deckClock") !== null)
                 Visibilities.registerDashboardController(output.name, item("deckSurface").parent)
+                waitForRendering(content)
+                const defaultPage = item("deckPage-controls")
+                const indicator = item("deckRailIndicator")
+                check(indicator.y === defaultPage.y && indicator.height === defaultPage.height, "rail indicator starts on the default page")
             }
             function init() {
                 Visibilities.closeActiveBarPopup()
@@ -151,9 +155,6 @@ ShellRoot {
             }
             function test_compact_footprint_and_populated_geometry() {
                 compare(content.barTargetHeight, 32)
-                const defaultPage = item("deckPage-controls")
-                const indicator = item("deckRailIndicator")
-                check(indicator.y === defaultPage.y && indicator.height === defaultPage.height, "rail indicator starts on the default page")
                 check(content.barTargetHeight + content.baseOuterMargin <= 40, "default reserved edge is at most 40px")
                 for (const position of ["top", "bottom"]) {
                     Config.bar.position = position
@@ -578,6 +579,29 @@ ShellRoot {
                 tryCompare(launcher, "progress", 0)
                 console.log("DECK_FREQUENT_PASSED")
             }
+            function test_battery_row() {
+                GlobalShortcuts.run("power")
+                const drawer = item("deckDrawer")
+                tryCompare(drawer, "progress", 1)
+                const card = item("deckBatteryCharge")
+                // Exercise the layout on hosts without a battery as well.
+                card.visible = true
+                const track = item("deckChargeTrack")
+                const percent = item("deckChargePercent")
+                const status = item("deckChargeStatus")
+                for (const width of [360, 1280]) {
+                    host.width = width
+                    waitForCardEntrance()
+                    check(track.width > 0 && percent.x + percent.width <= track.x
+                        && track.x + track.width <= status.x, "charge track sits between percentage and status")
+                    for (const label of [percent, status])
+                        check(Math.abs(label.y + label.height / 2 - track.y - track.height / 2) <= 1,
+                            "battery readouts share the track centerline")
+                }
+                drawer.close()
+                tryCompare(drawer, "progress", 0)
+                console.log("DECK_BATTERY_PASSED")
+            }
             function test_power_confirmation() {
                 GlobalShortcuts.run("power")
                 const drawer = item("deckDrawer")
@@ -695,6 +719,12 @@ class DeckRuntimeTests(unittest.TestCase):
                     (modules / source.name).symlink_to(source, target_is_directory=source.is_dir())
             shutil.copytree(ROOT / "modules/services", modules / "services")
             (modules / "services/compositor/NiriBackend.qml").write_text(BACKEND)
+            # The network test owns its AP list. The 2.5 s nmcli poll otherwise
+            # replaces it mid-scroll on the isolated bus.
+            network = modules / "services/NetworkService.qml"
+            source = network.read_text()
+            self.assertIn("updateDebouncer.restart();", source)
+            network.write_text(source.replace("updateDebouncer.restart();", "return;"))
             install_fake_audio_nodes(modules / "services/Audio.qml")
             install_fake_brightness_monitors(modules / "services/Brightness.qml")
             (fixture / "shell.qml").write_text(QML)
@@ -727,7 +757,7 @@ class DeckRuntimeTests(unittest.TestCase):
             # QtTest failures inside a test function print nothing here, so each function must prove it ran.
             markers = ["DECK_" + marker + "_PASSED" for marker in (
                 "FOOTPRINT", "ACTIONS", "ROUTES", "CONTROLS", "HIDDEN", "REFINEMENT", "LAUNCHER",
-                "NETWORK", "POWER", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
+                "NETWORK", "POWER", "BATTERY", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
             markers.append("DECK_TRAY_PASSED" if env.get("DECK_TEST_PYTHON") else "DECK_TRAY_SKIPPED")
             missing = [marker for marker in markers if marker not in output]
             self.assertEqual(missing, [], output)

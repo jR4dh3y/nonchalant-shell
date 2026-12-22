@@ -33,10 +33,7 @@ ColumnLayout {
         if (root.armedAction !== "") { root.armedAction = ""; confirmation.stop(); event.accepted = true; }
         else event.accepted = false;
     }
-    DeckBattery {
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(root.height * 0.28, Styling.fontSize(0) * 8)
-    }
+    DeckBattery { Layout.fillWidth: true }
     DeckCard {
         objectName: "deckBatteryProfiles"
         Layout.fillWidth: true
