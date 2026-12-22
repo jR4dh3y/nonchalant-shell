@@ -23,27 +23,13 @@ GridLayout {
     rowSpacing: Styling.fontSize(0) * 0.5
     columnSpacing: rowSpacing
 
-    component LevelCard: DeckCard {
-        Layout.fillWidth: false
-        Layout.preferredWidth: Styling.fontSize(0) * 5.4
-        Layout.fillHeight: true
-        padding: root.columnSpacing
-        default property alias channel: slot.data
-
-        Item {
-            id: slot
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-        }
-    }
-
     RowLayout {
         objectName: "deckChannels"
         Layout.alignment: Qt.AlignHCenter
         Layout.fillHeight: !root.stacked
         Layout.preferredHeight: root.stacked ? root.height * 0.42 : -1
         spacing: root.columnSpacing
-        LevelCard {
+        DeckLevelCard {
             objectName: "deckOutputCard"
             order: 0
             DeckChannel {
@@ -60,7 +46,7 @@ GridLayout {
                 onEdited: value => Audio.setVolume(value)
             }
         }
-        LevelCard {
+        DeckLevelCard {
             order: 1
             DeckChannel {
                 objectName: "deckInput"
@@ -77,7 +63,7 @@ GridLayout {
                 onEdited: value => Audio.setMicVolume(value)
             }
         }
-        LevelCard {
+        DeckLevelCard {
             order: 2
             visible: display.available
             DeckChannel {

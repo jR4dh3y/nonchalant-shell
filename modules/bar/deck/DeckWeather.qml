@@ -25,14 +25,21 @@ DeckCard {
         dayTop: Qt.tint(Qt.darker(root.shellPalette.cyanSource, 1.6), Qt.alpha(root.shellPalette.blueSource, 0.36))
         dayMid: Qt.tint(Qt.lighter(dayTop, 1.7), Qt.alpha(root.shellPalette.whiteSource, 0.48))
         dayBot: Qt.tint(eveningBot, Qt.alpha(root.shellPalette.whiteSource, 0.72))
-        readonly property color skyInk: blend.day > 0.55 && !isOvercast ? Qt.darker(dayTop, 3.7) : root.shellPalette.whiteSource
+        readonly property bool storm: weatherEffect === "thunderstorm"
+        readonly property bool snowy: weatherEffect === "snow"
+        readonly property color skyInk: blend.day > 0.55 && !storm ? Qt.darker(dayTop, 4.5) : root.shellPalette.whiteSource
+        readonly property color haze: storm ? nightMid : snowy ? root.shellPalette.whiteSource : root.shellPalette.outline
+        readonly property real cover: !isOvercast ? 0 : storm ? 0.86 : weatherEffect === "fog" ? 0.72 : weatherEffect === "rain" ? 0.54 : 0.32
+        topColor: Qt.tint(blendColors(dayTop, eveningTop, nightTop, blend), Qt.alpha(haze, cover))
+        midColor: Qt.tint(blendColors(dayMid, eveningMid, nightMid, blend), Qt.alpha(haze, cover * 0.8))
+        botColor: Qt.tint(blendColors(dayBot, eveningBot, nightBot, blend), Qt.alpha(haze, cover * 0.6))
         animationsEnabled: visible && DeckMotion.enabled
 
         // Layered ridges pick up the same dawn, daylight and dusk tones as the sky.
         Canvas {
             anchors.fill: parent
             readonly property color tint: sky.topColor
-            readonly property real daylight: sky.blend.day
+            readonly property real daylight: sky.blend.day * (1 - sky.cover * 0.8)
             onDaylightChanged: requestPaint()
             onTintChanged: requestPaint()
             onWidthChanged: requestPaint()

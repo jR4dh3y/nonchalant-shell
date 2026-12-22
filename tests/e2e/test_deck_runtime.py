@@ -681,6 +681,17 @@ ShellRoot {
                 GlobalShortcuts.run("stats")
                 tryCompare(drawer, "isOpen", true)
                 check(drawer.sampling, "resource sampling starts for resource page")
+                waitForCardEntrance()
+                const download = item("deckDownload")
+                const graph = item("deckDownload-chart")
+                const graphWidth = graph.width
+                verify(graphWidth > 0)
+                for (const rate of [0, 999, 1024, 1024 * 1024 * 1234]) {
+                    download.speed = rate
+                    waitForRendering(content)
+                    compare(graph.width, graphWidth)
+                    compare(item("deckUpload-chart").width, graphWidth)
+                }
                 GlobalShortcuts.run("controls")
                 check(!drawer.sampling, "resource sampling stops on page switch")
                 compositorState.fullscreenOutputs = [output.name]

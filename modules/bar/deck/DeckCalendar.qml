@@ -25,13 +25,6 @@ GridLayout {
     columnSpacing: Styling.fontSize(0) * 0.5
     rowSpacing: columnSpacing
 
-    function isoWeek(date: date): int {
-        const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-        target.setDate(target.getDate() + 3 - (target.getDay() + 6) % 7);
-        const firstThursday = new Date(target.getFullYear(), 0, 4);
-        return 1 + Math.round(((target - firstThursday) / 86400000 - 3 + (firstThursday.getDay() + 6) % 7) / 7);
-    }
-
     GridLayout {
         Layout.fillWidth: true
         Layout.fillHeight: !root.stacked
@@ -47,31 +40,48 @@ GridLayout {
             Layout.preferredWidth: 1
             Layout.preferredHeight: root.height * 0.22
             order: 0
+            background: StyledRect {
+                variant: "pane"
+                radius: Styling.radius(-2)
+                enableBorder: false
+                Canvas {
+                    anchors.fill: parent
+                    readonly property color ink: root.shellPalette.primary
+                    onInkChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onPaint: {
+                        const c = getContext("2d");
+                        c.reset();
+                        c.lineWidth = height * 0.018;
+                        // Contour lines echo the terrain below the date.
+                        for (let i = 0; i < 11; ++i) {
+                            c.strokeStyle = Qt.alpha(ink, 0.08 + i * 0.018);
+                            c.beginPath();
+                            c.moveTo(width * (0.22 + i * 0.05), height * 0.98);
+                            c.bezierCurveTo(width * 0.82, height * (0.92 + i * 0.02),
+                                width * (0.62 + i * 0.03), height * (0.1 + i * 0.06),
+                                width * 0.99, height * (0.08 + i * 0.067));
+                            c.stroke();
+                        }
+                    }
+                }
+            }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: root.columnSpacing
                 DeckLabel {
                     text: root.today.getDate()
                     color: root.shellPalette.primary
-                    font.pixelSize: Styling.fontSize(0) * 2.2
+                    font.pixelSize: Styling.fontSize(0) * (root.stacked ? 1.8 : 2.8)
                     font.weight: Font.Bold
                 }
-                ColumnLayout {
+                DeckLabel {
                     Layout.fillWidth: true
-                    spacing: 0
-                    DeckLabel {
-                        Layout.fillWidth: true
-                        text: Qt.formatDateTime(root.today, root.width < Styling.fontSize(0) * 25 ? "ddd" : "dddd")
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-                    DeckLabel {
-                        Layout.fillWidth: true
-                        text: root.showingToday ? "Week " + root.isoWeek(root.today) : Qt.formatDateTime(root.today, "MMM yyyy")
-                        color: root.shellPalette.overSurfaceVariant
-                        font.pixelSize: Styling.fontSize(-2)
-                        elide: Text.ElideRight
-                    }
+                    text: Qt.formatDateTime(root.today, root.stacked ? "ddd" : "dddd")
+                    font.weight: Font.DemiBold
+                    font.pixelSize: Styling.fontSize(root.stacked ? -1 : 2)
+                    elide: Text.ElideRight
                 }
             }
         }
@@ -213,6 +223,16 @@ GridLayout {
                     model: WeatherService.forecast.slice(1, 6)
                     Item {
                         id: forecast
+                        required property int index
+                        StyledRect {
+                            visible: forecast.index > 0
+                            x: -(root.columnSpacing + width) / 2
+                            width: Math.max(1, Styling.fontSize(0) / 14)
+                            height: parent.height
+                            variant: "focus"
+                            color: root.shellPalette.outlineVariant
+                            enableBorder: false
+                        }
                         required property var modelData
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1

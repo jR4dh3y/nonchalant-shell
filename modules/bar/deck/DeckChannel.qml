@@ -84,7 +84,9 @@ ColumnLayout {
                 }
             }
             StyledRect {
+                id: fill
                 objectName: root.objectName + "-level"
+                visible: !liquid.visible
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: parent.height * Math.max(0, Math.min(1, slider.position))
@@ -92,25 +94,35 @@ ColumnLayout {
                 variant: "focus"
                 color: root.muted || !root.available ? root.shellPalette.outlineVariant : root.levelColor
                 enableBorder: false
-                DeckWave {
-                    vertical: true
-                    active: root.available && !root.muted
-                    corner: parent.radius
-                    tint: root.levelColor
-                }
                 Behavior on height { enabled: DeckMotion.enabled && !slider.pressed; NumberAnimation { duration: DeckMotion.cardDuration; easing.type: DeckMotion.travelEasing } }
             }
+            DeckWave {
+                id: liquid
+                level: Math.min(1, fill.height / Math.max(1, height))
+                active: root.available && !root.muted && level > 0 && GraphicsInfo.api !== GraphicsInfo.Software
+                corner: parent.radius
+                tint: root.levelColor
+            }
         }
-        handle: StyledRect {
+        handle: Item {
             visible: root.interactive && root.available
             x: (slider.width - width) / 2
             y: slider.visualPosition * (slider.availableHeight - height)
-            width: Styling.fontSize(0) * 2.4
-            height: Styling.fontSize(0) * (slider.pressed ? 0.75 : 0.55)
-            radius: Styling.pillRadius(height)
-            variant: "focus"
-            color: root.shellPalette.overBackground
-            enableBorder: slider.visualFocus
+            width: Styling.fontSize(0) * 2.8
+            height: Styling.fontSize(0) * (slider.pressed ? 0.55 : 0.36)
+            Repeater {
+                model: 2
+                StyledRect {
+                    required property int index
+                    width: parent.width * 0.17
+                    height: parent.height
+                    x: index * (parent.width - width)
+                    radius: Styling.pillRadius(height)
+                    variant: "focus"
+                    color: slider.visualFocus ? root.levelColor : root.shellPalette.overBackground
+                    enableBorder: false
+                }
+            }
         }
         WheelHandler {
             enabled: root.interactive && root.available

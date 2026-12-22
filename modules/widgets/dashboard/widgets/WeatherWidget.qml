@@ -59,9 +59,9 @@ ClippingRectangle {
 
     // Blended colors based on time
     readonly property var blend: WeatherService.effectiveTimeBlend
-    readonly property color topColor: blendColors(dayTop, eveningTop, nightTop, blend)
-    readonly property color midColor: blendColors(dayMid, eveningMid, nightMid, blend)
-    readonly property color botColor: blendColors(dayBot, eveningBot, nightBot, blend)
+    property color topColor: blendColors(dayTop, eveningTop, nightTop, blend)
+    property color midColor: blendColors(dayMid, eveningMid, nightMid, blend)
+    property color botColor: blendColors(dayBot, eveningBot, nightBot, blend)
 
     // Dynamic gradient based on time of day (smooth interpolation)
     Rectangle {
@@ -793,6 +793,7 @@ ClippingRectangle {
         // Sun/Moon indicator
         Rectangle {
             id: celestialBody
+            visible: !root.sceneOnly || !root.isOvercast
             width: 20
             height: 20
             radius: 10

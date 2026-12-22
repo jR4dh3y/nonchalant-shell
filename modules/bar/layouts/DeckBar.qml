@@ -33,17 +33,6 @@ Item {
 
     onRevealChanged: if (!reveal) desk.close()
     onVisibleChanged: if (!visible) desk.close()
-    component Divider: StyledRect {
-        Layout.preferredWidth: Math.max(1, Math.round(root.unit / 28))
-        Layout.preferredHeight: root.unit * 0.5
-        Layout.leftMargin: root.padding
-        Layout.rightMargin: root.padding
-        variant: "focus"
-        color: root.shellPalette.outline
-        opacity: 0.4
-        enableBorder: false
-    }
-
     function toggleCenterMenu(): void { openControlMenu("controls"); }
     function toggleWallpapers(): void { openControlMenu("wallpapers"); }
     function openControlMenu(mode: string): void {
@@ -196,7 +185,7 @@ Item {
                     selected: desk.isOpen && desk.mode === "power"
                     onClicked: root.openControlMenu("battery")
                 }
-                Divider { visible: !root.minimal }
+                DeckDivider { unit: root.unit; inset: root.padding; visible: !root.minimal }
                 DeckAction {
                     id: inboxButton
                     objectName: "deckInbox"
@@ -228,7 +217,7 @@ Item {
                     selected: desk.isOpen && desk.mode === "power"
                     onClicked: root.openControlMenu("power")
                 }
-                Divider {}
+                DeckDivider { unit: root.unit; inset: root.padding }
                 DeckAction {
                     objectName: "deckMenu"
                     kind: DeckAction.Icon

@@ -25,13 +25,13 @@ The drawer keeps the same size across pages. On narrow screens, Resources stacks
 
 The drawer never scrolls as a whole. Toolbars, current connections, and headers stay fixed. Only lists such as available networks, output devices, notifications, tray menus, and wallpapers scroll inside their own cards.
 
-Quick toggles fill with the primary color when on. Right-click Wi-Fi or Bluetooth to open its Network tab. Today places the date and a weather scene beside the month, stacking them above the calendar on narrow displays. The scene follows local daylight and current conditions. A five-day forecast sits below the current month when space and data are available. Days from adjacent months are muted, and the current week has a band.
+Quick toggles fill with the primary color when on. Right-click Wi-Fi or Bluetooth to open its Network tab. Today places the date and a weather scene beside the month, stacking them above the calendar on narrow displays. The scene follows local daylight and current conditions. A divided five-day forecast sits below the current month when space and data are available. Days from adjacent months are muted, and the current week has a band.
 
 Hover over an icon for its action. Wi-Fi and Bluetooth keep their icons centered. Hover for the connected device or network name. The battery indicator opens Power and replaces the power button when visible.
 
 ![Today](../assets/demos/deck-today.png)
 
-Meters use the same wave as the charging indicator. Muted and unavailable channels stay still. Hardware cards draw family-specific artwork for Ryzen, Radeon, GeForce and Intel Arc, with a generic device icon for other models.
+Vertical meters fill from the bottom with a moving surface at the measured level. Muted and unavailable channels stay still. Hardware cards use local [vendor SVGs](../assets/hardware/README.md). Memory and primary GPU usage appear once, in the meter bank. The detail cards show device temperatures, additional GPU loads and VRAM.
 
 ![Resources](../assets/demos/deck-resources.png)
 

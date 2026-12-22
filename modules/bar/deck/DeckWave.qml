@@ -5,10 +5,10 @@ ShaderEffect {
     id: root
     required property color tint
     property bool active: true
-    property bool vertical: false
+    property real level: -1
+    readonly property bool vertical: level >= 0
     property real corner: Math.min(width, height) / 2
     property real phase: 0
-    readonly property real upright: vertical ? 1 : 0
     readonly property real aspect: vertical ? height / Math.max(1, width) : width / Math.max(1, height)
     readonly property real rounding: corner / Math.max(1, vertical ? width : height)
     readonly property color gleam: DisplayPalettes.forItem(root).whiteSource

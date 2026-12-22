@@ -21,6 +21,8 @@ DeckCard {
         }
         DeckLabel {
             objectName: "deckChargePercent"
+            Layout.preferredWidth: Styling.fontSize(0) * 3.3
+            horizontalAlignment: Text.AlignHCenter
             text: Math.round(Battery.percentage) + "%"
             font.pixelSize: Styling.fontSize(4)
             font.weight: Font.DemiBold
@@ -53,7 +55,8 @@ DeckCard {
             objectName: "deckChargeStatus"
             text: Battery.isCharging ? (Battery.timeToFull ? Battery.timeToFull + " to full" : "Charging")
                 : Battery.isPluggedIn ? "Plugged in" : (Battery.timeToEmpty ? Battery.timeToEmpty + " left" : "On battery")
-            Layout.maximumWidth: root.width * 0.38
+            Layout.preferredWidth: Math.min(root.width * 0.38, Styling.fontSize(0) * 9)
+            horizontalAlignment: Text.AlignRight
             elide: Text.ElideRight
             color: root.shellPalette.overSurfaceVariant
             font.pixelSize: Styling.fontSize(-1)
