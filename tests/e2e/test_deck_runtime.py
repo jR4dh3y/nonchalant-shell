@@ -207,6 +207,29 @@ ShellRoot {
                 }
                 console.log("DECK_AGENT_USAGE_PASSED")
             }
+            function test_static_weather() {
+                const duration = Config.theme.animDuration
+                const available = WeatherService.dataAvailable
+                try {
+                    Config.theme.animDuration = 0
+                    WeatherService.dataAvailable = true
+                    GlobalShortcuts.run("today")
+                    tryVerify(() => item("deckWeatherScene")?.visible === true)
+                    waitForRendering(content)
+                    const sky = item("deckWeatherScene")
+                    const body = sky.celestialBodyItem
+                    check(!sky.animationsEnabled, "Today respects disabled motion")
+                    body.progress = 0
+                    const start = body.x
+                    body.progress = 0.5
+                    check(body.x !== start && body.x === body.posX, "sun snaps to its position without animation")
+                    item("deckDrawer").close()
+                    console.log("DECK_STATIC_WEATHER_PASSED")
+                } finally {
+                    WeatherService.dataAvailable = available
+                    Config.theme.animDuration = duration
+                }
+            }
             function test_large_calendar_and_task_pills() {
                 const font = Config.theme.fontSize
                 try {
@@ -834,7 +857,7 @@ class DeckRuntimeTests(unittest.TestCase):
             # QtTest failures inside a test function print nothing here, so each function must prove it ran.
             markers = ["DECK_" + marker + "_PASSED" for marker in (
                 "FOOTPRINT", "ACTIONS", "ROUTES", "CONTROLS", "HIDDEN", "REFINEMENT", "LAUNCHER",
-                "PILLS", "NETWORK", "POWER", "BATTERY", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
+                "STATIC_WEATHER", "PILLS", "NETWORK", "POWER", "BATTERY", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
             markers.append("DECK_TRAY_PASSED" if env.get("DECK_TEST_PYTHON") else "DECK_TRAY_SKIPPED")
             missing = [marker for marker in markers if marker not in output]
             self.assertEqual(missing, [], output)

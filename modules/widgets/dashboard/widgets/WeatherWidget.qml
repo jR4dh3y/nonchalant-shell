@@ -18,6 +18,7 @@ ClippingRectangle {
     // GPU optimization: animations only run when this widget is actually visible to user
     // Parent components (popups, loaders) should bind this to their open/visible state
     property bool animationsEnabled: true
+    readonly property bool motionEnabled: animationsEnabled && Motion.enabled
 
     // Internal alias for celestial body position (used by sun rays)
     readonly property alias celestialBodyItem: celestialBody
@@ -116,6 +117,7 @@ ClippingRectangle {
         }
 
         Behavior on opacity {
+            enabled: root.motionEnabled
             NumberAnimation {
                 duration: 500
                 easing.type: Easing.InOutQuad
@@ -136,6 +138,7 @@ ClippingRectangle {
         visible: opacity > 0
 
         Behavior on opacity {
+            enabled: root.motionEnabled
             NumberAnimation {
                 duration: 1000
                 easing.type: Easing.InOutQuad
@@ -163,7 +166,7 @@ ClippingRectangle {
 
                 SequentialAnimation on opacity {
                     loops: Animation.Infinite
-                    running: starsEffect.visible && root.animationsEnabled
+                    running: starsEffect.visible && root.motionEnabled
 
                     NumberAnimation {
                         to: star.baseOpacity * 0.3
@@ -196,6 +199,7 @@ ClippingRectangle {
         visible: opacity > 0
 
         Behavior on opacity {
+            enabled: root.motionEnabled
             NumberAnimation {
                 duration: 800
                 easing.type: Easing.InOutQuad
@@ -234,7 +238,7 @@ ClippingRectangle {
 
                 SequentialAnimation on opacity {
                     loops: Animation.Infinite
-                    running: sunRaysEffect.visible && root.animationsEnabled
+                    running: sunRaysEffect.visible && root.motionEnabled
 
                     NumberAnimation {
                         to: 0.5
@@ -318,7 +322,7 @@ ClippingRectangle {
 
                 // Continuous movement animation
                 SequentialAnimation on x {
-                    running: cloudEffect.visible && root.animationsEnabled
+                    running: cloudEffect.visible && root.motionEnabled
                     loops: Animation.Infinite
 
                     // Move across screen
@@ -337,7 +341,7 @@ ClippingRectangle {
 
                 // Fade in/out when entering/leaving screen
                 PropertyAnimation on opacity {
-                    running: cloudEffect.visible && root.animationsEnabled
+                    running: cloudEffect.visible && root.motionEnabled
                     from: 0
                     to: 0.8
                     duration: 2000
@@ -390,7 +394,7 @@ ClippingRectangle {
 
                 // Continuous movement animation
                 SequentialAnimation on x {
-                    running: cloudEffect.visible && root.animationsEnabled
+                    running: cloudEffect.visible && root.motionEnabled
                     loops: Animation.Infinite
 
                     // Move across screen
@@ -409,7 +413,7 @@ ClippingRectangle {
 
                 // Fade in/out when entering/leaving screen
                 PropertyAnimation on opacity {
-                    running: cloudEffect.visible && root.animationsEnabled
+                    running: cloudEffect.visible && root.motionEnabled
                     from: 0
                     to: 0.9
                     duration: 1500
@@ -462,7 +466,7 @@ ClippingRectangle {
                     to: 0
                     duration: 8000 + (fogWisp.index * 2000)
                     loops: Animation.Infinite
-                    running: fogEffect.visible && root.animationsEnabled
+                    running: fogEffect.visible && root.motionEnabled
                     easing.type: Easing.InOutSine
                 }
 
@@ -471,7 +475,7 @@ ClippingRectangle {
                     to: 0.25
                     duration: 4000 + (fogWisp.index * 1000)
                     loops: Animation.Infinite
-                    running: fogEffect.visible && root.animationsEnabled
+                    running: fogEffect.visible && root.motionEnabled
                     easing.type: Easing.InOutSine
                 }
             }
@@ -509,7 +513,7 @@ ClippingRectangle {
 
                 SequentialAnimation {
                     loops: Animation.Infinite
-                    running: rainEffect.visible && root.animationsEnabled
+                    running: rainEffect.visible && root.motionEnabled
 
                     PauseAnimation {
                         duration: rainDrop.delay
@@ -571,7 +575,7 @@ ClippingRectangle {
 
                 SequentialAnimation on y {
                     loops: Animation.Infinite
-                    running: snowEffect.visible && root.animationsEnabled
+                    running: snowEffect.visible && root.motionEnabled
 
                     PropertyAction {
                         value: -10 - Math.random() * 30
@@ -585,7 +589,7 @@ ClippingRectangle {
 
                 SequentialAnimation on x {
                     loops: Animation.Infinite
-                    running: snowEffect.visible && root.animationsEnabled
+                    running: snowEffect.visible && root.motionEnabled
 
                     PropertyAction {
                         value: Math.random() * snowEffect.width
@@ -636,7 +640,7 @@ ClippingRectangle {
 
                 SequentialAnimation {
                     loops: Animation.Infinite
-                    running: thunderstormEffect.visible && root.animationsEnabled
+                    running: thunderstormEffect.visible && root.motionEnabled
 
                     PauseAnimation {
                         duration: stormRainDrop.delay
@@ -681,7 +685,7 @@ ClippingRectangle {
 
             SequentialAnimation {
                 loops: Animation.Infinite
-                running: thunderstormEffect.visible && root.animationsEnabled
+                running: thunderstormEffect.visible && root.motionEnabled
 
                 PauseAnimation {
                     duration: 3000 + Math.random() * 5000
@@ -809,12 +813,14 @@ ClippingRectangle {
             y: root.sceneOnly ? arcContainer.height * (0.59 - 0.16 * Math.sin(angle)) - height / 2 : posY
 
             Behavior on x {
+                enabled: root.motionEnabled
                 NumberAnimation {
                     duration: 300
                     easing.type: Easing.OutQuad
                 }
             }
             Behavior on y {
+                enabled: root.motionEnabled
                 NumberAnimation {
                     duration: 300
                     easing.type: Easing.OutQuad
@@ -849,7 +855,7 @@ ClippingRectangle {
                 z: -1
 
                 SequentialAnimation on opacity {
-                    running: root.animationsEnabled && root.visible && Motion.enabled
+                    running: root.motionEnabled && root.visible
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.35; duration: Motion.expandDuration * 8; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 0.8; duration: Motion.expandDuration * 8; easing.type: Easing.InOutSine }
@@ -944,6 +950,7 @@ ClippingRectangle {
         visible: root.showDebugControls
 
         Behavior on opacity {
+            enabled: root.motionEnabled
             NumberAnimation {
                 duration: 150
                 easing.type: Easing.InOutQuad

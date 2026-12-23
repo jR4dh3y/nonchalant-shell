@@ -16,6 +16,7 @@ DeckCard {
 
     WeatherWidget {
         id: sky
+        objectName: "deckWeatherScene"
         visible: WeatherService.dataAvailable
         Layout.fillWidth: true
         Layout.fillHeight: true
