@@ -206,6 +206,7 @@ GridLayout {
                                 objectName: "deckOutputDevice-" + (modelData?.id ?? "")
                                 Layout.fillWidth: true
                                 controlHeight: Styling.fontSize(0) * 1.9
+                                centerContents: true
                                 label: Audio.friendlyDeviceName(modelData)
                                 glyph: modelData === Audio.sink ? Icons.check : Icons.speakerHigh
                                 selected: modelData === Audio.sink
@@ -216,6 +217,7 @@ GridLayout {
                         }
                         StyledText {
                             visible: Audio.outputDevices.length === 0
+                            Layout.alignment: Qt.AlignCenter
                             text: "No output devices"
                             color: root.shellPalette.overSurfaceVariant
                             font.pixelSize: Styling.fontSize(-1)
@@ -223,7 +225,7 @@ GridLayout {
                     }
                 }
                 DeckAction {
-                    Layout.alignment: Qt.AlignTop
+                    Layout.alignment: Qt.AlignVCenter
                     objectName: "deckMixer"
                     kind: DeckAction.Icon
                     controlHeight: Styling.fontSize(0) * 1.7

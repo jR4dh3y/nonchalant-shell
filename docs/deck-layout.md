@@ -23,7 +23,7 @@ The drawer keeps the same size across pages. On narrow screens, Resources stacks
 | Usage | Enabled agent usage meters |
 | Power | Charge and power profiles when available · Lock, Sleep, Hibernate, Log out, Restart and Shut down |
 
-The drawer never scrolls as a whole. Toolbars, current connections, and headers stay fixed. Only lists such as available networks, output devices, notifications, tray menus, and wallpapers scroll inside their own cards.
+The drawer never scrolls as a whole. Network rates stay visible below the scrolling hardware cards. Toolbars, current connections, and headers stay fixed. Only lists such as available networks, output devices, notifications, tray menus, and wallpapers scroll inside their own cards.
 
 Quick toggles fill with the primary color when on. Right-click Wi-Fi or Bluetooth to open its Network tab. Today places the date and a weather scene beside the month, stacking them above the calendar on narrow displays. The scene follows local daylight and current conditions. A divided five-day forecast sits below the current month when space and data are available. Days from adjacent months are muted, and the current week has a band.
 
@@ -43,7 +43,7 @@ A single wave catches the light along its crest while charging with motion enabl
 
 ## Launcher
 
-Deck replaces the centered run menu with its own launcher. It unrolls under the bar's launcher button, or above it on bottom bars. Search stays pinned in its own card. With an empty search, up to four frequently used apps appear above the alphabetical app list. While you type, the list shows results. Up/Down, Page Up/Page Down, and Enter work from the search field, and Escape closes.
+Deck replaces the centered run menu with its own launcher. It unrolls under the bar's launcher button, or above it on bottom bars. Search stays pinned in its own card. With an empty search, up to four frequently used apps appear above the alphabetical app list. While you type, the list shows results. Tab/Shift+Tab, Up/Down, Page Up/Page Down, and Enter work from the search field, and Escape closes.
 
 ## Motion
 

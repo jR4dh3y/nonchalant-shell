@@ -154,9 +154,10 @@ Item {
                 DeckAction {
                     id: networkButton
                     objectName: "deckNetwork"
-                    visible: !root.compact
+                    label: root.compact ? "" : root.networkLabel
+                    maximumLabelWidth: Styling.fontSize(0) * 6
                     glyph: NetworkService.ethernet ? Icons.ethernet : NetworkService.wifiConnected ? Icons.wifiHigh : Icons.wifiOff
-                    kind: DeckAction.Icon
+                    kind: root.compact ? DeckAction.Icon : DeckAction.Plain
                     selected: desk.isOpen && desk.mode === "connections"
                     description: root.networkLabel
                     onClicked: root.openControlMenu("connections")

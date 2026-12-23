@@ -87,85 +87,90 @@ GridLayout {
         }
     }
 
-    ScrollView {
-        id: rack
-        objectName: "deckResourceRack"
+    ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.minimumHeight: 0
-        clip: true
-        contentWidth: availableWidth
-        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-        ColumnLayout {
-            width: rack.availableWidth
-            height: Math.max(implicitHeight, rack.availableHeight)
-            spacing: root.rowSpacing
-            DeckHardware {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                order: 1
-                modelName: SystemResources.cpuModel || "Reading system information…"
-                RowLayout {
-                    Layout.fillWidth: true
-                    DeckReading {
-                        name: "Clock"
-                        glyph: Icons.gauge
-                        value: SystemResources.cpuFrequency > 0 ? (SystemResources.cpuFrequency / 1000).toFixed(2) + " GHz" : "—"
-                    }
-                    DeckReading {
-                        name: "Temperature"
-                        glyph: Icons.thermometer
-                        accent: root.shellPalette.tertiary
-                        value: SystemResources.cpuTemp >= 0 ? SystemResources.cpuTemp + " °C" : "—"
-                    }
-                }
-            }
-            Repeater {
-                model: SystemResources.gpuCount
+        spacing: root.rowSpacing
+        ScrollView {
+            id: rack
+            objectName: "deckResourceRack"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 0
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ColumnLayout {
+                width: rack.availableWidth
+                height: Math.max(implicitHeight, rack.availableHeight)
+                spacing: root.rowSpacing
                 DeckHardware {
-                    id: gpu
-                    required property int index
-                    readonly property real total: SystemResources.gpuVramTotal[index] ?? 0
-                    readonly property int temperature: SystemResources.gpuTemps[index] ?? -1
-                    objectName: "deckGpu-" + index
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    order: 2 + index
-                    modelName: SystemResources.gpuNames[gpu.index] || "GPU " + (gpu.index + 1)
-                    DeckReading {
-                        name: "Temperature"
-                        glyph: Icons.thermometer
-                        visible: gpu.temperature >= 0
-                        accent: root.shellPalette.tertiary
-                        value: gpu.temperature + " °C"
+                    order: 1
+                    modelName: SystemResources.cpuModel || "Reading system information…"
+                    RowLayout {
+                        Layout.fillWidth: true
+                        DeckReading {
+                            name: "Clock"
+                            glyph: Icons.gauge
+                            value: SystemResources.cpuFrequency > 0 ? (SystemResources.cpuFrequency / 1000).toFixed(2) + " GHz" : "—"
+                        }
+                        DeckReading {
+                            name: "Temperature"
+                            glyph: Icons.thermometer
+                            accent: root.shellPalette.tertiary
+                            value: SystemResources.cpuTemp >= 0 ? SystemResources.cpuTemp + " °C" : "—"
+                        }
                     }
-                    DeckReading {
-                        visible: gpu.index > 0
-                        name: "Load"
-                        glyph: Icons.gauge
-                        valueWidth: root.valueWidth
-                        fraction: (SystemResources.gpuUsages[gpu.index] ?? 0) / 100
-                        value: Math.round(fraction * 100) + "%"
-                    }
-                    DeckReading {
-                        visible: gpu.total > 0
-                        name: "VRAM"
-                        glyph: Icons.ram
-                        accent: root.shellPalette.secondary
-                        valueWidth: root.valueWidth
-                        fraction: (SystemResources.gpuVramUsed[gpu.index] ?? 0) / Math.max(1, gpu.total)
-                        value: root.gigabytes((SystemResources.gpuVramUsed[gpu.index] ?? 0) / 1024)
-                            + " / " + root.gigabytes(gpu.total / 1024) + " GB"
+                }
+                Repeater {
+                    model: SystemResources.gpuCount
+                    DeckHardware {
+                        id: gpu
+                        required property int index
+                        readonly property real total: SystemResources.gpuVramTotal[index] ?? 0
+                        readonly property int temperature: SystemResources.gpuTemps[index] ?? -1
+                        objectName: "deckGpu-" + index
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        order: 2 + index
+                        modelName: SystemResources.gpuNames[gpu.index] || "GPU " + (gpu.index + 1)
+                        DeckReading {
+                            name: "Temperature"
+                            glyph: Icons.thermometer
+                            visible: gpu.temperature >= 0
+                            accent: root.shellPalette.tertiary
+                            value: gpu.temperature + " °C"
+                        }
+                        DeckReading {
+                            visible: gpu.index > 0
+                            name: "Load"
+                            glyph: Icons.gauge
+                            valueWidth: root.valueWidth
+                            fraction: (SystemResources.gpuUsages[gpu.index] ?? 0) / 100
+                            value: Math.round(fraction * 100) + "%"
+                        }
+                        DeckReading {
+                            visible: gpu.total > 0
+                            name: "VRAM"
+                            glyph: Icons.ram
+                            accent: root.shellPalette.secondary
+                            valueWidth: root.valueWidth
+                            fraction: (SystemResources.gpuVramUsed[gpu.index] ?? 0) / Math.max(1, gpu.total)
+                            value: root.gigabytes((SystemResources.gpuVramUsed[gpu.index] ?? 0) / 1024)
+                                + " / " + root.gigabytes(gpu.total / 1024) + " GB"
+                        }
                     }
                 }
             }
-            DeckCard {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                order: 2 + SystemResources.gpuCount
-                DeckTraffic { objectName: "deckDownload"; valueWidth: root.valueWidth; glyph: Icons.arrowDown; speed: SystemResources.networkDownloadSpeed; accent: root.shellPalette.primary }
-                DeckTraffic { objectName: "deckUpload"; valueWidth: root.valueWidth; glyph: Icons.arrowUp; speed: SystemResources.networkUploadSpeed; accent: root.shellPalette.secondary }
-            }
+        }
+        DeckCard {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Styling.fontSize(0) * 5
+            order: 2 + SystemResources.gpuCount
+            DeckTraffic { objectName: "deckDownload"; name: "Download"; valueWidth: root.valueWidth; glyph: Icons.arrowDown; speed: SystemResources.networkDownloadSpeed; accent: root.shellPalette.primary }
+            DeckTraffic { objectName: "deckUpload"; name: "Upload"; valueWidth: root.valueWidth; glyph: Icons.arrowUp; speed: SystemResources.networkUploadSpeed; accent: root.shellPalette.secondary }
         }
     }
 }

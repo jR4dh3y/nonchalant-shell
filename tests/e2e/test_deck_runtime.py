@@ -583,10 +583,35 @@ ShellRoot {
                 // Usage that loads while the launcher is open reorders Frequent without a reopen.
                 const saved = apps[apps.length - 2]
                 const loaded = {}
+                for (const app of apps.slice(0, 3))
+                    loaded[app.id] = { count: 1, lastUsed: Date.now() }
                 loaded[saved.id] = { count: 9, lastUsed: Date.now() }
                 UsageTracker.usageData = loaded
                 UsageTracker.usageDataReady()
                 compare(launcher.frequent[0].id, saved.id)
+                const tile = findChild(runMenu, "deckLauncherFrequent-" + saved.id)
+                tryVerify(() => tile.width > 0 && tile.mapToItem(runMenu, 0, 0).y > findChild(runMenu, "deckLauncherInput").mapToItem(runMenu, 0, 0).y)
+                mouseMove(tile, tile.width / 2, tile.height / 2)
+                tryCompare(tile, "hovered", true)
+                wait(Motion.hoverDuration + 50)
+                const shot = grabImage(runMenu)
+                const pos = tile.mapToItem(runMenu, 0, 0)
+                function pixel(x, y) { return shot.pixel(Math.round(pos.x + x), Math.round(pos.y + y)) }
+                function hasInk(from, to) {
+                    for (let y = Math.floor(tile.height * from); y < tile.height * to; ++y) {
+                        const background = pixel(Math.floor(tile.width * 0.1), y)
+                        for (let x = Math.floor(tile.width * 0.25); x < tile.width * 0.75; ++x) {
+                            if (!Qt.colorEqual(pixel(x, y), background))
+                                return true
+                        }
+                    }
+                    return false
+                }
+                check(hasInk(0.15, 0.55), "hover preserves the app icon")
+                check(hasInk(0.7, 0.92), "hover preserves the app name")
+                keyClick(Qt.Key_Tab)
+                keyClick(Qt.Key_Backtab)
+                verify(findChild(runMenu, "deckLauncherInput").activeFocus)
                 UsageTracker.usageData = {}
                 screenState.launcher = false
                 tryCompare(launcher, "progress", 0)

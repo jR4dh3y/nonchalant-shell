@@ -131,6 +131,7 @@ FocusScope {
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_PageDown) root.move(6);
                             else if (event.key === Qt.Key_PageUp) root.move(-6);
+                            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) root.move(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1);
                             else if (event.key === Qt.Key_Escape) root.close();
                             else return;
                             event.accepted = true;
@@ -167,13 +168,13 @@ FocusScope {
                             scale: pressed ? 0.94 : 1
                             PressBehavior on scale { pressed: tile.pressed }
                             onClicked: root.launchApp(modelData)
-                            background: StyledRect {
-                                variant: "focus"
+                            background: HoverTint {
                                 radius: Styling.radius(-4)
-                                backgroundOpacity: tile.hovered ? 1 : 0
-                                enableBorder: false
+                                hovered: tile.hovered
+                                pressed: tile.pressed
                             }
                             contentItem: ColumnLayout {
+                                z: 1
                                 spacing: root.em * 0.25
                                 Item {
                                     Layout.alignment: Qt.AlignHCenter
@@ -259,6 +260,7 @@ FocusScope {
                             Behavior on opacity { NumberAnimation { duration: DeckMotion.closeDuration } }
                         }
                         contentItem: RowLayout {
+                            z: 1
                             spacing: root.em * 0.6
                             Item {
                                 Layout.preferredWidth: root.em * 1.7

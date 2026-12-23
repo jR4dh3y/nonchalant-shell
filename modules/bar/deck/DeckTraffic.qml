@@ -6,6 +6,9 @@ import qs.modules.theme
 import qs.modules.services
 
 RowLayout {
+    required property string name
+    Accessible.role: Accessible.StaticText
+    Accessible.name: name + " " + rate(speed)
     required property string glyph
     required property real speed
     required property color accent
@@ -32,10 +35,13 @@ RowLayout {
                 chart.requestPaint();
             }
         }
+        Component.onCompleted: history = [traffic.speed]
         onPaint: {
             const ctx = getContext("2d");
             ctx.reset();
             const peak = Math.max(1, ...history);
+            ctx.fillStyle = Qt.alpha(traffic.accent, 0.2);
+            ctx.fillRect(0, height * 0.92, width, height * 0.08);
             ctx.fillStyle = traffic.accent;
             const step = width / 32;
             for (let i = 0; i < history.length; ++i) {

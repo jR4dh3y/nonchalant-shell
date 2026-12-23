@@ -67,13 +67,13 @@ GridLayout {
                     }
                 }
             }
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
-                spacing: root.columnSpacing
+                spacing: 0
                 DeckLabel {
                     text: root.today.getDate()
                     color: root.shellPalette.primary
-                    font.pixelSize: Styling.fontSize(0) * (root.stacked ? 1.8 : 2.8)
+                    font.pixelSize: Styling.fontSize(0) * (root.stacked ? 1.6 : 2.4)
                     font.weight: Font.Bold
                 }
                 DeckLabel {
@@ -213,7 +213,8 @@ GridLayout {
 
         DeckCard {
             objectName: "deckForecast"
-            visible: !root.stacked && WeatherService.dataAvailable && WeatherService.forecast.length > 1 && root.showingToday
+            visible: !root.stacked && root.height >= Styling.fontSize(0) * (10 + root.rowCount * 2)
+                && WeatherService.dataAvailable && WeatherService.forecast.length > 1 && root.showingToday
             Layout.fillWidth: true
             order: 2
             RowLayout {

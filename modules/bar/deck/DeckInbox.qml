@@ -77,10 +77,9 @@ ColumnLayout {
                     readonly property bool isCritical: NotificationUtils.isCriticalUrgency(modelData.urgency)
                     Layout.fillWidth: true
                     order: index + 1
-                    NotificationAnimation {
+                    NotificationClear {
                         id: dismissMotion
                         targetItem: notice
-                        onDestroyFinished: Notifications.discardNotification(notice.modelData.id)
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -159,7 +158,7 @@ ColumnLayout {
                             controlHeight: Styling.fontSize(0) * 1.8
                             glyph: Icons.cancel
                             description: "Dismiss " + notice.modelData.summary
-                            onClicked: dismissMotion.startDestroy()
+                            onClicked: dismissMotion.clearIds([notice.modelData.id])
                         }
                     }
                     RowLayout {

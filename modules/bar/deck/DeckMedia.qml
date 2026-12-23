@@ -13,6 +13,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Styling.fontSize(0) * 0.6
         Image {
+            id: cover
             Layout.preferredWidth: Styling.fontSize(0) * 2.6
             Layout.preferredHeight: width
             source: MprisController.activePlayer?.trackArtUrl ?? ""
@@ -26,6 +27,7 @@ ColumnLayout {
             spacing: 0
             StyledText {
                 Layout.fillWidth: true
+                horizontalAlignment: cover.visible ? Text.AlignLeft : Text.AlignHCenter
                 text: MprisController.trackTitle || "Nothing playing"
                 font.pixelSize: Styling.fontSize(-1)
                 font.weight: Font.DemiBold
@@ -33,6 +35,7 @@ ColumnLayout {
             }
             StyledText {
                 Layout.fillWidth: true
+                horizontalAlignment: cover.visible ? Text.AlignLeft : Text.AlignHCenter
                 text: MprisController.trackArtists
                 visible: text !== ""
                 color: root.shellPalette.overSurfaceVariant
@@ -42,7 +45,8 @@ ColumnLayout {
         }
     }
     RowLayout {
-        Layout.fillWidth: true
+        Layout.fillWidth: seek.visible
+        Layout.alignment: Qt.AlignHCenter
         spacing: 0
         DeckAction {
             objectName: "deckMediaPrevious"
@@ -70,6 +74,7 @@ ColumnLayout {
             onClicked: MprisController.next()
         }
         DeckFader {
+            id: seek
             objectName: "deckMediaSeek"
             Layout.fillWidth: true
             Layout.leftMargin: Styling.fontSize(0) * 0.4
