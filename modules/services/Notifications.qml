@@ -7,6 +7,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.config
 import qs.modules.theme
+import "LocalIcon.js" as LocalIcon
 
 Singleton {
     id: root
@@ -33,10 +34,6 @@ Singleton {
         property var localActionHandlers: ({})
         property NotifTimer timer
 
-        // Propiedades para cache de imágenes
-        property string cachedAppIcon: ""
-        property string cachedImage: ""
-
         // Indica si esta notificación fue cargada desde cache
         property bool isCached: false
 
@@ -50,24 +47,8 @@ Singleton {
             summary = notification.summary;
             urgency = String(notification.urgency);
 
-            const icon = notification.appIcon;
-            if (appIcon !== icon) {
-                appIcon = icon;
-                cachedAppIcon = "";
-                root.cacheImageAsBase64(icon, data => {
-                    if (appIcon === icon)
-                        cachedAppIcon = data;
-                });
-            }
-            const source = notification.image;
-            if (image !== source) {
-                image = source;
-                cachedImage = "";
-                root.cacheImageAsBase64(source, data => {
-                    if (image === source)
-                        cachedImage = data;
-                });
-            }
+            appIcon = LocalIcon.localOrEmpty(notification.appIcon);
+            image = LocalIcon.localOrEmpty(notification.image);
         }
 
         onNotificationChanged: capture()
@@ -131,8 +112,6 @@ Singleton {
             "urgency": notif.urgency,
             "historyPriority": notif.historyPriority,
             "replaceKey": notif.replaceKey,
-            "cachedAppIcon": notif.cachedAppIcon,
-            "cachedImage": notif.cachedImage,
             "isCached": notif.isCached
         };
     }
@@ -257,19 +236,15 @@ Singleton {
         return notifComponent.createObject(root, {
             "id": json.id,
             "actions": json.actions,
-            "appIcon": json.cachedAppIcon || json.appIcon  // Usar cached si disponible
-            ,
+            "appIcon": LocalIcon.localOrEmpty(json.cachedAppIcon) || LocalIcon.localOrEmpty(json.appIcon),
             "appName": json.appName,
             "body": json.body,
-            "image": json.cachedImage || json.image  // Usar cached si disponible
-            ,
+            "image": LocalIcon.localOrEmpty(json.cachedImage) || LocalIcon.localOrEmpty(json.image),
             "summary": json.summary,
             "time": json.time,
             "urgency": json.urgency,
             "historyPriority": json.historyPriority || 0,
             "replaceKey": json.replaceKey || "",
-            "cachedAppIcon": json.cachedAppIcon || "",
-            "cachedImage": json.cachedImage || "",
             "isCached": json.isCached || true  // Default to true for loaded notifications
             ,
             "popup": false  // No popup para notificaciones cargadas
@@ -456,10 +431,10 @@ Singleton {
         const newNotifObject = notifComponent.createObject(root, {
             "id": notificationId,
             "actions": options.actions || [],
-            "appIcon": options.appIcon || "",
+            "appIcon": LocalIcon.localOrEmpty(options.appIcon),
             "appName": options.appName || "Nonchalant",
             "body": options.body || "",
-            "image": options.image || "",
+            "image": LocalIcon.localOrEmpty(options.image),
             "summary": options.summary || "",
             "time": options.time || Date.now(),
             "urgency": options.urgency || NotificationUrgency.Normal,
@@ -683,86 +658,6 @@ Singleton {
         function dismissApp(appName: string) {
             root.dismissPopupApp(appName);
         }
-    }
-
-    property int activeXhrCount: 0
-    property int maxConcurrentXhr: 3
-
-    function cacheImageAsBase64(imageUrl, callback) {
-        if (!imageUrl || imageUrl.startsWith("data:")) {
-            callback(imageUrl);
-            return;
-        }
-
-        if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) {
-            callback(imageUrl);
-            return;
-        }
-
-        if (imageUrl.length > 2048) {
-            callback(imageUrl);
-            return;
-        }
-
-        if (activeXhrCount >= maxConcurrentXhr) {
-            callback(imageUrl);
-            return;
-        }
-
-        activeXhrCount++;
-        var xhr = new XMLHttpRequest();
-        xhr.open("GET", imageUrl, true);
-        xhr.responseType = "arraybuffer";
-        xhr.timeout = 5000;
-
-        var cleanupXhr = function () {
-            activeXhrCount--;
-            xhr = null;
-        };
-
-        xhr.onload = function () {
-            if (xhr.status === 200 && xhr.response) {
-                try {
-                    var arrayBuffer = xhr.response;
-                    var bytes = new Uint8Array(arrayBuffer);
-                    var binary = '';
-                    var len = Math.min(bytes.byteLength, 1024 * 1024);
-                    for (var i = 0; i < len; i++) {
-                        binary += String.fromCharCode(bytes[i]);
-                    }
-                    var base64 = btoa(binary);
-
-                    var mimeType = "image/png";
-                    var lowerUrl = imageUrl.toLowerCase();
-                    if (lowerUrl.includes(".jpg") || lowerUrl.includes(".jpeg")) {
-                        mimeType = "image/jpeg";
-                    } else if (lowerUrl.includes(".gif")) {
-                        mimeType = "image/gif";
-                    } else if (lowerUrl.includes(".webp")) {
-                        mimeType = "image/webp";
-                    }
-
-                    callback("data:" + mimeType + ";base64," + base64);
-                } catch (e) {
-                    callback(imageUrl);
-                }
-            } else {
-                callback(imageUrl);
-            }
-            cleanupXhr();
-        };
-
-        xhr.onerror = function () {
-            callback(imageUrl);
-            cleanupXhr();
-        };
-
-        xhr.ontimeout = function () {
-            callback(imageUrl);
-            cleanupXhr();
-        };
-
-        xhr.send();
     }
 
     Component.onCompleted: {

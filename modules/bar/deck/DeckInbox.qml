@@ -19,11 +19,6 @@ ColumnLayout {
         const minutes = Math.max(0, Math.floor((clock.date.getTime() - time) / 60000));
         return minutes < 1 ? "now" : minutes < 60 ? minutes + "m" : minutes < 1440 ? Math.floor(minutes / 60) + "h" : Math.floor(minutes / 1440) + "d";
     }
-    function iconSource(notice: Notifications.Notif): string {
-        const icon = notice.image || notice.appIcon;
-        if (icon === "") return "";
-        return icon.startsWith("/") ? "file://" + icon : icon.includes("://") ? icon : Quickshell.iconPath(icon, true);
-    }
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     NotificationClear { id: clearMotion; targetItem: list }
@@ -95,7 +90,7 @@ ColumnLayout {
                                 id: noticeIcon
                                 anchors.fill: parent
                                 anchors.margins: parent.width * 0.2
-                                source: root.iconSource(notice.modelData)
+                                source: DeckActions.iconSource(notice.modelData.image) || DeckActions.iconSource(notice.modelData.appIcon)
                                 sourceSize.width: width * 2
                                 sourceSize.height: height * 2
                                 fillMode: Image.PreserveAspectFit

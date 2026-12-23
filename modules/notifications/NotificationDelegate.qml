@@ -131,8 +131,8 @@ Item {
                             size: onlyNotification ? 48 : 32
                             radius: Styling.radius(4)
                             appName: latestNotification ? latestNotification.appName : ""
-                            appIcon: latestNotification ? (latestNotification.cachedAppIcon || latestNotification.appIcon) : ""
-                            image: latestNotification ? (latestNotification.cachedImage || latestNotification.image) : ""
+                            appIcon: latestNotification?.appIcon ?? ""
+                            image: latestNotification?.image ?? ""
                             summary: latestNotification ? latestNotification.summary : ""
                             urgency: NotificationUtils.toUrgencyEnum(latestNotification?.urgency, NotificationUrgency)
                         }
@@ -269,8 +269,8 @@ Item {
                             size: expanded ? 48 : 32
                             radius: Styling.radius(4)
                             appName: latestNotification ? latestNotification.appName : ""
-                            appIcon: latestNotification ? (latestNotification.cachedAppIcon || latestNotification.appIcon) : ""
-                            image: latestNotification ? (latestNotification.cachedImage || latestNotification.image) : ""
+                            appIcon: latestNotification?.appIcon ?? ""
+                            image: latestNotification?.image ?? ""
                             summary: latestNotification ? latestNotification.summary : ""
                             urgency: NotificationUtils.toUrgencyEnum(latestNotification?.urgency, NotificationUrgency)
                         }

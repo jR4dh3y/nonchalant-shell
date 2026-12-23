@@ -50,7 +50,7 @@ ColumnLayout {
                         required property SystemTrayItem modelData
                         objectName: "deckTrayItem-" + (modelData?.id ?? "")
                         kind: DeckAction.Icon
-                        imageSource: modelData?.icon ?? ""
+                        imageSource: DeckActions.iconSource(modelData?.icon ?? "")
                         glyph: Icons.apps
                         description: modelData?.title || modelData?.id || "Background app"
                         onClicked: {
@@ -127,7 +127,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         visible: modelData !== null && !modelData.isSeparator
                         enabled: modelData?.enabled ?? false
-                        imageSource: modelData?.icon ?? ""
+                        imageSource: DeckActions.iconSource(modelData?.icon ?? "")
                         glyph: modelData?.hasChildren ? Icons.caretRight : (modelData?.checkState === Qt.Checked ? Icons.check : "")
                         label: modelData?.text ?? ""
                         maximumLabelWidth: root.width

@@ -207,6 +207,16 @@ ShellRoot {
                 }
                 console.log("DECK_AGENT_USAGE_PASSED")
             }
+            function test_local_icons() {
+                for (const remote of ["https://example.invalid/icon", "HTTP://example.invalid/icon",
+                        "//example.invalid/icon", "file://example.invalid/icon", "ftp://example.invalid/icon"])
+                    compare(DeckActions.iconSource(remote), "")
+                compare(DeckActions.iconSource("/tmp/App Icon.png"), "file:///tmp/App%20Icon.png")
+                for (const local of ["file:///tmp/app.png", "image://icon/app", "image://qsimage/12/1", "qrc:/app.png"])
+                    compare(DeckActions.iconSource(local), local)
+                compare(DeckActions.iconSource("folder"), Quickshell.iconPath("folder", true))
+                console.log("DECK_LOCAL_ICONS_PASSED")
+            }
             function test_static_weather() {
                 const duration = Config.theme.animDuration
                 const available = WeatherService.dataAvailable
@@ -857,7 +867,7 @@ class DeckRuntimeTests(unittest.TestCase):
             # QtTest failures inside a test function print nothing here, so each function must prove it ran.
             markers = ["DECK_" + marker + "_PASSED" for marker in (
                 "FOOTPRINT", "ACTIONS", "ROUTES", "CONTROLS", "HIDDEN", "REFINEMENT", "LAUNCHER",
-                "STATIC_WEATHER", "PILLS", "NETWORK", "POWER", "BATTERY", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
+                "LOCAL_ICONS", "STATIC_WEATHER", "PILLS", "NETWORK", "POWER", "BATTERY", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
             markers.append("DECK_TRAY_PASSED" if env.get("DECK_TEST_PYTHON") else "DECK_TRAY_SKIPPED")
             missing = [marker for marker in markers if marker not in output]
             self.assertEqual(missing, [], output)

@@ -48,7 +48,11 @@ ShellRoot {
             name: "Notifications"
             when: Config.initialLoadComplete
             function test_clear() {
-                Notifications.notifyInternal({summary:"Old", popup:false})
+                const old = Notifications.notifyInternal({summary:"Old", popup:false, appIcon:"https://example.invalid/icon"})
+                compare(old.appIcon, "")
+                const restored = Notifications.jsonToNotif(Notifications.notifToJSON(old))
+                compare(restored.appIcon, "")
+                restored.destroy()
                 clearMotion.clear()
                 Notifications.notifyInternal({summary:"New", popup:false})
                 tryCompare(clearMotion, "running", false)
