@@ -42,7 +42,7 @@ ShellRoot {
         NotificationClear { id: clearMotion; targetItem: history }
         Process {
             id: sender
-            command: ["sh", "-c", "id=$(notify-send -p First initial) && notify-send -r $id Second updated"]
+            command: ["sh", "-c", "id=$(notify-send -p First initial) && sleep 0.4 && notify-send -r $id Second updated"]
         }
         TestCase {
             name: "Notifications"
@@ -60,6 +60,9 @@ ShellRoot {
             }
             function test_replacement() {
                 sender.running = true
+                tryVerify(() => Notifications.list[0]?.summary === "First")
+                Notifications.clearPopupById(Notifications.list[0].id)
+                compare(Notifications.popupList.length, 0)
                 tryVerify(() => Notifications.list[0]?.summary === "Second")
                 compare(Notifications.list.length, 1)
                 compare(Notifications.popupList[0].body, "updated")
