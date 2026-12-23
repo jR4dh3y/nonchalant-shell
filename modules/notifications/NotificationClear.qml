@@ -8,9 +8,13 @@ NotificationAnimation {
     property list<int> pending: []
 
     function clear(): void {
-        if (running || !Notifications.list.length)
+        clearIds(Notifications.list.map(notice => notice.id));
+    }
+
+    function clearIds(ids: list<int>): void {
+        if (running || !ids.length)
             return;
-        pending = Notifications.list.map(notice => notice.id);
+        pending = ids;
         startDestroy();
     }
 

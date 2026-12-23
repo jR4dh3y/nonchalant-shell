@@ -88,6 +88,17 @@ Item {
                     easing.overshoot: Motion.overshoot
                 }
 
+                Connections {
+                    target: toastRoot.notif
+                    function onTimerChanged(): void {
+                        if (toastRoot.closing && toastRoot.notif?.timer) {
+                            exitMotion.stop();
+                            toastRoot.closing = false;
+                            enterMotion.restart();
+                        }
+                    }
+                }
+
                 function playExit(): void {
                     if (!closing) {
                         closing = true;

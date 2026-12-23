@@ -77,12 +77,20 @@ Singleton {
                 return;
             capture();
             time = Date.now();
-            if (timer && !timer.exitTimer.running) {
-                timer.interval = notification.expireTimeout > 0 ? notification.expireTimeout : 4000;
+            const duration = notification.expireTimeout > 0 ? notification.expireTimeout : 4000;
+            if (!root.popupInhibited && (!timer || timer.exitTimer.running)) {
+                root.stopNotifTimer(entry);
+                popup = true;
+                timer = notifTimerComponent.createObject(root, { "id": entry.id, "interval": duration });
+            } else if (timer && !timer.exitTimer.running) {
+                timer.interval = duration;
                 if (!timer.isPaused && !SuspendManager.isSuspending)
                     timer.restart();
             }
-            root.list = [...root.list.filter(item => item !== entry), entry];
+            if (root.list[root.list.length - 1] === entry)
+                root.rebuildGroups();
+            else
+                root.list = [...root.list.filter(item => item !== entry), entry];
             root.saveNotifications();
         }
 

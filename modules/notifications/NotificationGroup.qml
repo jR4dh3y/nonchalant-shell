@@ -78,13 +78,12 @@ Item {
     function destroyWithAnimation() {
         if (root.qmlParent && root.qmlParent.resetDrag)
             root.qmlParent.resetDrag();
-        notificationAnimation.startDestroy();
+        notificationAnimation.clearIds(root.notifications.map(notif => notif.id));
     }
 
-    NotificationAnimation {
+    NotificationClear {
         id: notificationAnimation
         targetItem: background
-        onDestroyFinished: Notifications.discardNotifications(root.notifications.map(notif => notif.id))
     }
 
     function toggleExpanded() {
