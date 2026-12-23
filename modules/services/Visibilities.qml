@@ -49,8 +49,7 @@ Singleton {
             activeBarPopup = null;
     }
 
-    // Transient popups (OSDs, notification toasts) appear on exactly one
-    // screen: the focused output.
+    // Notifications snapshot this output when a new stack starts.
     readonly property string popupScreenName: CompositorService.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? ""
 
     // Media-key OSDs: the screen whose own brightness changed, otherwise the

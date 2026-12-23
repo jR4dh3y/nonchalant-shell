@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
+import Quickshell
 import Quickshell.Widgets
 import qs.modules.theme
 import qs.modules.components
@@ -12,96 +13,13 @@ import qs.modules.globals
 Item {
     id: root
     readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
-    property var cascadeItems: []
-    property int cascadeIndex: 0
-    property bool isClearing: false
+    readonly property bool isClearing: clearMotion.running
+    NotificationClear { id: clearMotion; targetItem: notificationList }
 
     Shortcut {
         sequence: "Ctrl+L"
         enabled: root.visible && root.enabled && GlobalStates.dashboardOpen && GlobalStates.dashboardCurrentTab === 0 && !isClearing
-        onActivated: discardAllWithAnimation()
-    }
-
-    function discardAllWithAnimation() {
-        if (isClearing) return;
-
-        const children = notificationList.contentItem.children;
-        if (!children || children.length === 0) {
-            Notifications.discardAllNotifications();
-            return;
-        }
-
-        // Capture the current items to avoid issues if they change during animation
-        cascadeItems = [];
-        for (let i = 0; i < children.length; i++) {
-            if (children[i] && children[i].destroyWithAnimation) {
-                cascadeItems.push(children[i]);
-            }
-        }
-
-        if (cascadeItems.length === 0) {
-            Notifications.discardAllNotifications();
-            return;
-        }
-
-        isClearing = true;
-        cascadeIndex = 0;
-
-        // Animate first item immediately
-        const first = cascadeItems[0];
-        if (first && first.destroyWithAnimation) {
-            first.destroyWithAnimation(true);
-        }
-        cascadeIndex = 1;
-
-        if (cascadeItems.length > 1) {
-            cascadeTimer.restart();
-        } else {
-            const totalDelay = Math.max(Config.animDuration || 240, 150) + 40;
-            discardAllTimer.interval = totalDelay;
-            discardAllTimer.restart();
-        }
-    }
-
-    Timer {
-        id: cascadeTimer
-        interval: 45
-        repeat: true
-        onTriggered: {
-            if (cascadeIndex < cascadeItems.length) {
-                const item = cascadeItems[cascadeIndex];
-                if (item && item.destroyWithAnimation) {
-                    item.destroyWithAnimation(true);
-                }
-                cascadeIndex++;
-            } else {
-                stop();
-                const totalDelay = Math.max(Config.animDuration || 240, 150) + 40;
-                discardAllTimer.interval = totalDelay;
-                discardAllTimer.restart();
-            }
-        }
-    }
-
-    Timer {
-        id: discardAllTimer
-        interval: Math.max(Config.animDuration || 240, 150) + 40
-        repeat: false
-        onTriggered: {
-            Notifications.discardAllNotifications();
-            isClearing = false;
-            cascadeItems = [];
-        }
-    }
-
-    onVisibleChanged: {
-        if (!visible && isClearing) {
-            cascadeTimer.stop();
-            discardAllTimer.stop();
-            Notifications.discardAllNotifications();
-            isClearing = false;
-            cascadeItems = [];
-        }
+        onActivated: clearMotion.clear()
     }
 
     ColumnLayout {
@@ -201,7 +119,7 @@ Item {
                             cursorShape: root.isClearing ? Qt.ArrowCursor : Qt.PointingHandCursor
                             hoverEnabled: true
                             enabled: !root.isClearing
-                            onClicked: root.discardAllWithAnimation()
+                            onClicked: clearMotion.clear()
                         }
                     }
                 }
@@ -232,10 +150,13 @@ Item {
                             width: parent.width
                             height: contentHeight
                             spacing: 4
-                            model: Notifications.appNameList
+                            model: ScriptModel { values: Notifications.appNameList }
+                            displaced: Transition {
+                                NumberAnimation { properties: "y"; duration: Motion.collapseDuration; easing.type: Easing.OutCubic }
+                            }
                             interactive: false
                             cacheBuffer: 200
-                            reuseItems: true
+                            reuseItems: false
 
                             delegate: NotificationGroup {
                                 required property int index

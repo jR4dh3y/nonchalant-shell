@@ -245,7 +245,7 @@ Item {
     // Notifications owns Do Not Disturb: popupList only holds popups it allowed
     // (ordinary ones are muted, approved alerts like low battery bypass it).
     readonly property bool hasNotifications: Notifications.popupList && Notifications.popupList.length > 0
-        && Visibilities.popupScreenName === root.screen.name
+        && Notifications.popupScreenName === root.screen.name
 
     onHasNotificationsChanged: {
         if (hasNotifications) {

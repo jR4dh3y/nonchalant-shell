@@ -39,7 +39,7 @@ Item {
     property var groupedNotifications: {
         // Ordenar notificaciones por tiempo descendente (más recientes primero)
         const sortedNotifications = root.validNotifications.slice().sort((a, b) => b.time - a.time);
-        const groups = {};
+        const groups = Object.create(null);
         sortedNotifications.forEach(notif => {
             const summary = notif.summary || "";
             if (!groups[summary]) {
@@ -68,7 +68,6 @@ Item {
     implicitHeight: background.implicitHeight
 
     property real dragConfirmThreshold: 70
-    property real dismissOvershoot: 20
     // ListView may attach the delegate before parents exist; never chain .parent bare.
     property Item qmlParent: (root.parent && root.parent.parent) ? root.parent.parent : null
     property int parentDragIndex: qmlParent?.dragIndex ?? -1
@@ -76,27 +75,15 @@ Item {
     property real dragIndexDiff: Math.abs(parentDragIndex - (index !== undefined ? index : 0))
     property real xOffset: dragIndexDiff == 0 ? Math.max(0, parentDragDistance) : parentDragDistance > dragConfirmThreshold ? 0 : dragIndexDiff == 1 ? Math.max(0, parentDragDistance * 0.3) : dragIndexDiff == 2 ? Math.max(0, parentDragDistance * 0.1) : 0
 
-    function destroyWithAnimation(isDiscardAll = false) {
+    function destroyWithAnimation() {
         if (root.qmlParent && root.qmlParent.resetDrag)
             root.qmlParent.resetDrag();
-        background.anchors.leftMargin = background.anchors.leftMargin;
-        notificationAnimation.isDiscardAll = isDiscardAll;
-        notificationAnimation.startDestroy();
+        notificationAnimation.clearIds(root.notifications.map(notif => notif.id));
     }
 
-    NotificationAnimation {
+    NotificationClear {
         id: notificationAnimation
         targetItem: background
-        dismissOvershoot: root.dismissOvershoot
-        parentWidth: root.width
-
-        onDestroyFinished: {
-            if (!notificationAnimation.isDiscardAll) {
-                // Usar discard masivo para mejor rendimiento
-                const ids = root.notifications.map(notif => notif.id);
-                Notifications.discardNotifications(ids);
-            }
-        }
     }
 
     function toggleExpanded() {
@@ -166,7 +153,7 @@ Item {
         Behavior on anchors.leftMargin {
             enabled: !dragManager.dragging && Config.animDuration > 0
             NumberAnimation {
-                duration: 300
+                duration: Motion.collapseDuration
                 easing.type: Easing.OutCubic
             }
         }
@@ -177,8 +164,9 @@ Item {
         Behavior on implicitHeight {
             enabled: Config.animDuration > 0
             NumberAnimation {
-                duration: Config.animDuration
-                easing.type: Easing.OutBack
+                duration: root.expanded ? Motion.expandDuration : Motion.collapseDuration
+                easing.type: root.expanded ? Easing.OutBack : Easing.OutCubic
+                easing.overshoot: Motion.overshoot
             }
         }
 
@@ -289,7 +277,7 @@ Item {
                     spacing: root.expanded ? 16 : 0
                     interactive: false
                     cacheBuffer: 100
-                    reuseItems: true
+                    reuseItems: false
 
                     Behavior on spacing {
                         enabled: Config.animDuration > 0
@@ -318,13 +306,6 @@ Item {
                         visible: true
                         anchors.left: parent?.left
                         anchors.right: parent?.right
-
-                        Component.onCompleted: {}
-
-                        onDestroyRequested: {
-                            // Destruir todo el grupo si es el único o si hay múltiples
-                            root.destroyWithAnimation();
-                        }
                     }
                 }
             }

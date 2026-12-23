@@ -5,6 +5,22 @@ import os
 import json
 import subprocess
 import re
+import math
+
+
+def parse_nvidia_stats(row):
+    # Driver versions differ in precision and may omit individual sensors.
+    def reading(field, fallback=0):
+        try:
+            value = float(field)
+            return value if math.isfinite(value) else fallback
+        except ValueError:
+            return fallback
+
+    usage, temp, used, total, clock = row.split(",")
+    return (reading(usage), round(reading(temp, -1)),
+            int(reading(used) * 1024**2), int(reading(total) * 1024**2),
+            reading(clock))
 
 
 class SystemMonitor:
@@ -348,29 +364,21 @@ class SystemMonitor:
 
                 if is_active:
                     try:
-                        out = (
-                            subprocess.check_output(
-                                [
-                                    "nvidia-smi",
-                                    "-i",
-                                    gpu["pci_id"],
-                                    "--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,clocks.current.graphics",
-                                    "--format=csv,noheader,nounits",
-                                ]
-                            )
-                            .decode("utf-8")
-                            .strip()
-                        )
-                        parts = out.split(",")
-                        if len(parts) >= 5:
-                            u, t = float(parts[0]), int(parts[1])
-                            memory_used = int(float(parts[2])) * 1024 * 1024
-                            memory_total = int(float(parts[3])) * 1024 * 1024
-                            frequency = float(parts[4])
-                    except:
+                        out = subprocess.check_output(
+                            [
+                                "nvidia-smi",
+                                "-i",
+                                gpu["pci_id"],
+                                "--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,clocks.current.graphics",
+                                "--format=csv,noheader,nounits",
+                            ],
+                            text=True,
+                            timeout=2,
+                            stderr=subprocess.DEVNULL,
+                        ).strip()
+                        u, t, memory_used, memory_total, frequency = parse_nvidia_stats(out)
+                    except (OSError, subprocess.SubprocessError, ValueError):
                         pass
-                else:
-                    u, t = 0.0, -1
             elif gpu["vendor"] == "amd" and driver == "amdgpu":
                 card = gpu["card"]
                 try:

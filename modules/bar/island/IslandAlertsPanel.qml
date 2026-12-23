@@ -31,89 +31,8 @@ Item {
         return count;
     }
 
-    property var cascadeItems: []
-    property int cascadeIndex: 0
-    property bool isClearing: false
-
-    function discardAllWithAnimation() {
-        if (isClearing) return;
-
-        const children = notificationList.contentItem.children;
-        if (!children || children.length === 0) {
-            Notifications.discardAllNotifications();
-            return;
-        }
-
-        cascadeItems = [];
-        for (let i = 0; i < children.length; i++) {
-            if (children[i] && children[i].destroyWithAnimation) {
-                cascadeItems.push(children[i]);
-            }
-        }
-
-        if (cascadeItems.length === 0) {
-            Notifications.discardAllNotifications();
-            return;
-        }
-
-        isClearing = true;
-        cascadeIndex = 0;
-
-        // Animate first item immediately
-        const first = cascadeItems[0];
-        if (first && first.destroyWithAnimation) {
-            first.destroyWithAnimation(true);
-        }
-        cascadeIndex = 1;
-
-        if (cascadeItems.length > 1) {
-            cascadeTimer.restart();
-        } else {
-            discardAllTimer.interval = Math.max(Config.animDuration || 240, 150) + 40;
-            discardAllTimer.restart();
-        }
-    }
-
-    Timer {
-        id: cascadeTimer
-        interval: 45
-        repeat: true
-        onTriggered: {
-            if (cascadeIndex < cascadeItems.length) {
-                const item = cascadeItems[cascadeIndex];
-                if (item && item.destroyWithAnimation) {
-                    item.destroyWithAnimation(true);
-                }
-                cascadeIndex++;
-            } else {
-                stop();
-                const totalDelay = Math.max(Config.animDuration || 240, 150) + 40;
-                discardAllTimer.interval = totalDelay;
-                discardAllTimer.restart();
-            }
-        }
-    }
-
-    Timer {
-        id: discardAllTimer
-        interval: Math.max(Config.animDuration || 240, 150) + 40
-        repeat: false
-        onTriggered: {
-            Notifications.discardAllNotifications();
-            isClearing = false;
-            cascadeItems = [];
-        }
-    }
-
-    onVisibleChanged: {
-        if (!visible && isClearing) {
-            cascadeTimer.stop();
-            discardAllTimer.stop();
-            Notifications.discardAllNotifications();
-            isClearing = false;
-            cascadeItems = [];
-        }
-    }
+    readonly property bool isClearing: clearMotion.running
+    NotificationClear { id: clearMotion; targetItem: notificationList }
 
     ColumnLayout {
         anchors.fill: parent
@@ -253,7 +172,7 @@ Item {
                     hoverEnabled: true
                     enabled: !root.isClearing
                     cursorShape: root.isClearing ? Qt.ArrowCursor : Qt.PointingHandCursor
-                    onClicked: root.discardAllWithAnimation()
+                    onClicked: clearMotion.clear()
                 }
             }
         }
@@ -302,7 +221,10 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 8
                 spacing: 6
-                model: Notifications.appNameList
+                model: ScriptModel { values: Notifications.appNameList }
+                displaced: Transition {
+                    NumberAnimation { properties: "y"; duration: Motion.collapseDuration; easing.type: Easing.OutCubic }
+                }
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 visible: Notifications.appNameList.length > 0

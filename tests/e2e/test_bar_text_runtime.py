@@ -975,7 +975,8 @@ ShellRoot {
                 tryCompare(panel, "containerY", 0, 1500)
                 compare(panel.retractingToHidden, false)
                 compare(panel.revealProgress, 1)
-                Notifications.timeoutNotification(notification.id)
+                notification.timer.interval = 1
+                notification.timer.restart()
                 tryCompare(panel, "currentMode", "collapsed")
                 tryCompare(panel, "retractingToHidden", false)
                 tryCompare(panel, "revealProgress", data.pinned ? 1 : 0)

@@ -6,11 +6,13 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.config
+import qs.modules.theme
 
 Singleton {
     id: root
 
     component Notif: QtObject {
+        id: entry
         required property int id
         property Notification notification
         property list<var> actions: notification?.actions.map(action => ({
@@ -29,7 +31,7 @@ Singleton {
         property int historyPriority: 0
         property string replaceKey: ""
         property var localActionHandlers: ({})
-        property Timer timer
+        property NotifTimer timer
 
         // Propiedades para cache de imágenes
         property string cachedAppIcon: ""
@@ -38,35 +40,72 @@ Singleton {
         // Indica si esta notificación fue cargada desde cache
         property bool isCached: false
 
-        // Inicializar valores cuando se asigna la notification
-        onNotificationChanged: {
-            if (notification) {
-                appIcon = notification.appIcon ?? "";
-                appName = notification.appName ?? "";
-                body = notification.body ?? "";
-                image = notification.image ?? "";
-                summary = notification.summary ?? "";
-                urgency = notification.urgency.toString() ?? "normal";
+        // A D-Bus replacement mutates the tracked object in place. Keep
+        // a snapshot for history, even after the sender goes away.
+        function capture() {
+            if (!notification)
+                return;
+            appName = notification.appName || "Notification";
+            body = notification.body;
+            summary = notification.summary;
+            urgency = String(notification.urgency);
 
-                // Cachear imágenes
-                if (appIcon && !appIcon.startsWith("data:")) {
-                    root.cacheImageAsBase64(appIcon, function (cachedData) {
-                        cachedAppIcon = cachedData;
-                    });
-                }
-                if (image && !image.startsWith("data:")) {
-                    root.cacheImageAsBase64(image, function (cachedData) {
-                        cachedImage = cachedData;
-                    });
-                }
-
-                // Escuchar cuando la notificación es cerrada por la aplicación
-                notification.closed.connect(function (reason) {
-                    // CloseRequested = 3: la aplicación solicitó cerrar la notificación
-                    if (reason === 3) {
-                        root.discardNotification(id);
-                    }
+            const icon = notification.appIcon;
+            if (appIcon !== icon) {
+                appIcon = icon;
+                cachedAppIcon = "";
+                root.cacheImageAsBase64(icon, data => {
+                    if (appIcon === icon)
+                        cachedAppIcon = data;
                 });
+            }
+            const source = notification.image;
+            if (image !== source) {
+                image = source;
+                cachedImage = "";
+                root.cacheImageAsBase64(source, data => {
+                    if (image === source)
+                        cachedImage = data;
+                });
+            }
+        }
+
+        onNotificationChanged: capture()
+
+        function refresh() {
+            if (!notification || !root.list.includes(entry))
+                return;
+            capture();
+            time = Date.now();
+            const duration = notification.expireTimeout > 0 ? notification.expireTimeout : 4000;
+            if (!root.popupInhibited && (!timer || timer.exitTimer.running)) {
+                root.stopNotifTimer(entry);
+                popup = true;
+                timer = notifTimerComponent.createObject(root, { "id": entry.id, "interval": duration });
+            } else if (timer && !timer.exitTimer.running) {
+                timer.interval = duration;
+                if (!timer.isPaused && !SuspendManager.isSuspending)
+                    timer.restart();
+            }
+            if (root.list[root.list.length - 1] === entry)
+                root.rebuildGroups();
+            else
+                root.list = [...root.list.filter(item => item !== entry), entry];
+            root.saveNotifications();
+        }
+
+        property Connections updates: Connections {
+            target: entry.notification
+            function onSummaryChanged() { Qt.callLater(entry.refresh); }
+            function onBodyChanged() { Qt.callLater(entry.refresh); }
+            function onAppNameChanged() { Qt.callLater(entry.refresh); }
+            function onAppIconChanged() { Qt.callLater(entry.refresh); }
+            function onImageChanged() { Qt.callLater(entry.refresh); }
+            function onUrgencyChanged() { Qt.callLater(entry.refresh); }
+            function onExpireTimeoutChanged() { Qt.callLater(entry.refresh); }
+            function onClosed(reason) {
+                if (reason === NotificationCloseReason.CloseRequested)
+                    root.discardNotification(entry.id);
             }
         }
 
@@ -99,6 +138,7 @@ Singleton {
     }
 
     component NotifTimer: Timer {
+        id: lifetime
         required property int id
         property bool isPaused: false
         property real startTime: Date.now()
@@ -118,11 +158,19 @@ Singleton {
             interval: 1000
             repeat: false
             onTriggered: if (!isPaused)
-                parent.start()
+                lifetime.start()
         }
 
         running: !isPaused && !SuspendManager.isSuspending && interval > 0
-        onTriggered: root.timeoutNotification(id)
+        property Timer exitTimer: Timer {
+            interval: Motion.collapseDuration
+            onTriggered: root.clearPopupById(lifetime.id)
+        }
+
+        onTriggered: {
+            exitTimer.start();
+            root.timeoutWithAnimation(id);
+        }
 
         function pause() {
             isPaused = true;
@@ -131,7 +179,7 @@ Singleton {
 
         function resume() {
             isPaused = false;
-            if (!SuspendManager.isSuspending && interval > 0) {
+            if (!exitTimer.running && !SuspendManager.isSuspending && interval > 0) {
                 start();
             }
         }
@@ -163,9 +211,27 @@ Singleton {
     property list<Notif> list: []
     // Explicit list reassigned in rebuildGroups so toast ListViews rebind.
     property var popupList: []
+    property string popupScreenName: ""
+
+    // Keep a live stack on its original output even under focus-follows-mouse.
+    function selectPopupScreen(outputs: list<string>, focused: string): string {
+        if (outputs.includes(root.popupScreenName))
+            return root.popupScreenName;
+        return outputs.includes(focused) ? focused : (outputs[0] ?? "");
+    }
+
+    function updatePopupScreen() {
+        root.popupScreenName = root.selectPopupScreen(Quickshell.screens.map(screen => screen.name), Visibilities.popupScreenName);
+    }
+
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (root.popupList.length)
+                root.updatePopupScreen();
+        }
+    }
     property bool popupInhibited: silent
-    property var latestTimeForApp: ({})
-    property var totalCounts: ({})  // Conteo total independiente del almacenamiento: {appName: {summary: count}}
 
     Component {
         id: notifComponent
@@ -220,7 +286,7 @@ Singleton {
         var groups = {};
 
         notifications.forEach(notif => {
-            const key = notif.appName + '|' + (notif.summary || '');
+            const key = JSON.stringify([notif.appName, notif.summary]);
             if (!groups[key]) {
                 groups[key] = [];
             }
@@ -240,7 +306,7 @@ Singleton {
     function loadNotifications() {
         try {
             const data = JSON.parse(notifFileView.text());
-            root.list = data.map(jsonToNotif);
+            root.list = data.sort((a, b) => a.time - b.time).map(jsonToNotif);
             // Set idOffset to max id + 1
             let maxId = 0;
             root.list.forEach(notif => {
@@ -258,21 +324,7 @@ Singleton {
         rebuildGroups();
     }
 
-    onListChanged: {
-        // Update latest time for each app
-        root.list.forEach(notif => {
-            if (!root.latestTimeForApp[notif.appName] || notif.time > root.latestTimeForApp[notif.appName]) {
-                root.latestTimeForApp[notif.appName] = Math.max(root.latestTimeForApp[notif.appName] || 0, notif.time);
-            }
-        });
-        // Remove apps that no longer have notifications
-        Object.keys(root.latestTimeForApp).forEach(appName => {
-            if (!root.list.some(notif => notif.appName === appName)) {
-                delete root.latestTimeForApp[appName];
-            }
-        });
-        rebuildGroups();
-    }
+    onListChanged: rebuildGroups()
 
     function appNameListForGroups(groups) {
         return Object.keys(groups).sort((a, b) => {
@@ -284,7 +336,7 @@ Singleton {
     }
 
     function groupsForList(list) {
-        const groups = {};
+        const groups = Object.create(null);
         list.forEach((notif, index) => {
             // Verificar que la notificación es válida antes de agruparla
             if (!notif || !notif.appName || (!notif.summary && !notif.body)) {
@@ -304,7 +356,7 @@ Singleton {
             groups[notif.appName].notifications.push(notif);
             groups[notif.appName].totalCount++;
             // Always set to the latest time in the group
-            groups[notif.appName].time = latestTimeForApp[notif.appName] || notif.time;
+            groups[notif.appName].time = Math.max(groups[notif.appName].time, notif.time);
             groups[notif.appName].historyPriority = Math.max(groups[notif.appName].historyPriority || 0, notif.historyPriority || 0);
         });
 
@@ -319,7 +371,12 @@ Singleton {
 
     function rebuildGroups() {
         // Fresh array each time so QML property notifiers fire for toast windows.
-        popupList = root.list.filter(notif => notif && notif.popup === true);
+        const popups = root.list.filter(notif => notif && notif.popup);
+        if (popups.length && !root.popupList.length)
+            root.updatePopupScreen();
+        popupList = popups;
+        if (!popups.length)
+            root.popupScreenName = "";
         groupsByAppName = groupsForList(root.list);
         popupGroupsByAppName = groupsForList(popupList);
         appNameList = appNameListForGroups(groupsByAppName);
@@ -430,8 +487,8 @@ Singleton {
         const index = root.list.findIndex(notif => notif.id === id);
         const notifServerIndex = notifServer.trackedNotifications.values.findIndex(notif => notif.id + root.idOffset === id);
         if (index !== -1) {
-            root.list.splice(index, 1);
-            triggerListChange();
+            stopNotifTimer(root.list[index]);
+            root.list = root.list.filter(notif => notif.id !== id);
             saveNotifications();
         }
         if (notifServerIndex !== -1) {
@@ -449,12 +506,16 @@ Singleton {
             idsMap[id] = true;
         });
 
-        const newList = root.list.filter(notif => !idsMap[notif.id]);
+        const newList = root.list.filter(notif => {
+            if (!idsMap[notif.id])
+                return true;
+            stopNotifTimer(notif);
+            return false;
+        });
         const removedCount = root.list.length - newList.length;
 
         if (removedCount > 0) {
             root.list = newList;
-            triggerListChange();
             saveNotifications();
         }
 
@@ -468,36 +529,16 @@ Singleton {
     }
 
     function discardAllNotifications() {
+        root.list.forEach(stopNotifTimer);
         root.list = [];
-        triggerListChange();
         saveNotifications();
-        notifServer.trackedNotifications.values.forEach(notif => {
+        notifServer.trackedNotifications.values.slice().forEach(notif => {
             notif.dismiss();
         });
         root.discardAll();
     }
 
     signal timeoutWithAnimation(id: var)
-
-    Timer {
-        id: timeoutAnimationTimer
-        interval: 350
-        running: false
-        repeat: false
-        property int notificationId: -1
-        onTriggered: {
-            // UI should already be mid-exit via timeoutWithAnimation.
-            root.clearPopupById(notificationId);
-        }
-    }
-
-    function timeoutNotification(id) {
-        // Tell toast UI to play exit, then clear after the shell anim window.
-        root.timeoutWithAnimation(id);
-        timeoutAnimationTimer.notificationId = id;
-        timeoutAnimationTimer.interval = Math.max(Config.animDuration || 300, 120);
-        timeoutAnimationTimer.restart();
-    }
 
     function stopNotifTimer(notif) {
         if (!notif || !notif.timer)
@@ -525,7 +566,7 @@ Singleton {
             break;
         }
         if (changed)
-            forcePopupRefresh();
+            rebuildGroups();
     }
 
     // Drop every live toast for an app name (X on a grouped toast).
@@ -546,7 +587,7 @@ Singleton {
             changed = true;
         }
         if (changed)
-            forcePopupRefresh();
+            rebuildGroups();
     }
 
     // Hide every live toast regardless of app.
@@ -562,29 +603,22 @@ Singleton {
             changed = true;
         }
         if (changed)
-            forcePopupRefresh();
+            rebuildGroups();
     }
 
     function timeoutAll() {
         dismissAllPopups();
     }
 
-    // Always rebuild popup arrays from scratch and reassign so QML bindings fire.
-    function forcePopupRefresh() {
-        const next = [];
-        for (let i = 0; i < root.list.length; i++)
-            next.push(root.list[i]);
-        root.list = next;
-        rebuildGroups();
-    }
-
     function attemptInvokeAction(id, notifIdentifier, autoDiscard = true) {
+        let invoked = false;
         const notifIndex = root.list.findIndex(notif => notif.id === id);
         if (notifIndex !== -1) {
             const localHandlers = root.list[notifIndex].localActionHandlers || {};
             const localHandler = localHandlers[notifIdentifier];
             if (typeof localHandler === "function") {
                 localHandler(id);
+                invoked = true;
             }
         }
 
@@ -594,11 +628,13 @@ Singleton {
             const action = notifServerNotif.actions.find(action => action.identifier === notifIdentifier);
             if (action) {
                 action.invoke();
+                invoked = true;
             }
         }
-        if (autoDiscard) {
+        if (invoked && autoDiscard && root.list.some(notif => notif.id === id)) {
             root.discardNotification(id);
         }
+        return invoked;
     }
 
     function pauseGroupTimers(appName) {
@@ -647,10 +683,6 @@ Singleton {
         function dismissApp(appName: string) {
             root.dismissPopupApp(appName);
         }
-    }
-
-    function triggerListChange() {
-        root.list = root.list.slice(0);
     }
 
     property int activeXhrCount: 0

@@ -50,7 +50,7 @@ ShellRoot {
             }
 
             function init() {
-                Notifications.popupList = []
+                Notifications.discardAllNotifications()
                 Config.bar.pinned = true
                 compositorState.overviewOpen = false
                 bar.collapse()
@@ -210,16 +210,16 @@ ShellRoot {
                 for (const mode of ["dashboard", "media", "apps", "projects"]) {
                     bar.expand(mode)
                     tryCompare(bar, "isMorphing", false)
-                    Notifications.popupList = [{id: 999, appName: "Review test", summary: "Background"}]
+                    Notifications.notifyInternal({appName: "Review test", summary: "Background"})
                     compare(bar.currentMode, mode)
-                    Notifications.popupList = []
+                    Notifications.discardAllNotifications()
                     compare(bar.currentMode, mode)
                 }
                 bar.collapse()
                 tryCompare(bar, "isMorphing", false)
-                Notifications.popupList = [{id: 1000, appName: "Review test", summary: "Foreground"}]
+                Notifications.notifyInternal({appName: "Review test", summary: "Foreground"})
                 tryCompare(bar, "currentMode", "notification")
-                Notifications.popupList = []
+                Notifications.discardAllNotifications()
                 tryCompare(bar, "currentMode", "collapsed")
                 console.log("PILLS_BACKGROUND_NOTIFICATION_PASSED")
             }

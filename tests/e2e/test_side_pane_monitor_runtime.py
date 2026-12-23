@@ -1,13 +1,10 @@
 """Verify the side-pane system monitor keeps tiles readable when rows are added."""
 
-import os
-from pathlib import Path
 import shutil
-import subprocess
-import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.e2e.isolated_qs import run_qml
+
 QML = r'''
 import QtQuick
 import QtTest
@@ -45,6 +42,12 @@ ShellRoot {
 
                 SystemResources.gpuCount = 2
                 SystemResources.gpuDetected = true
+                SystemResources.gpuUsages = [1, 0]
+                SystemResources.gpuTemps = [39, 54]
+                SystemResources.gpuVramUsed = [1927 * 1024 * 1024, 0]
+                SystemResources.gpuVramTotal = [4 * 1024 ** 3, 512 * 1024 ** 2]
+                compare(monitor.tileData("gpu:0").detail, "1.9 / 4.0 GB · 39°C")
+                compare(monitor.tileData("gpu:1").detail, "0.0 / 0.5 GB · 54°C")
                 SystemResources.validDisks = ["/", "/home", "/data", "/backup", "/media", "/srv"]
                 monitor.height = 260
                 tryVerify(() => tiles(grid).length === 11)
@@ -75,37 +78,9 @@ ShellRoot {
                      "Quickshell and D-Bus are required for the runtime check")
 class SidePaneMonitorRuntimeTests(unittest.TestCase):
     def test_crowded_monitor_scrolls(self):
-        with tempfile.TemporaryDirectory(prefix="nonchalant-monitor-") as directory:
-            fixture = Path(directory)
-            for name in ("modules", "config", "assets", "scripts", "version"):
-                (fixture / name).symlink_to(ROOT / name, target_is_directory=(ROOT / name).is_dir())
-            (fixture / "shell.qml").write_text(QML)
-            home = fixture / "home"
-            (home / ".config/nonchalant/config").mkdir(parents=True)
-            runtime = fixture / "runtime"
-            runtime.mkdir(mode=0o700)
-            bus_config = fixture / "dbus.conf"
-            bus_config.write_text('<busconfig><type>session</type><auth>EXTERNAL</auth>'
-                f'<listen>unix:path={runtime / "bus"}</listen>'
-                '<policy context="default"><allow send_destination="*"/>'
-                '<allow receive_sender="*"/><allow own="*"/></policy></busconfig>')
-            env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"),
-                   "XDG_STATE_HOME": str(home / ".local/state"), "XDG_DATA_HOME": str(home / ".local/share"),
-                   "XDG_CACHE_HOME": str(home / ".cache"), "XDG_RUNTIME_DIR": str(runtime),
-                   "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software",
-                   "NONCHALANT_COMPOSITOR": "niri", "NIRI_SOCKET": str(fixture / "no-compositor.sock")}
-            for key in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE",
-                        "DBUS_SESSION_BUS_ADDRESS", "DBUS_STARTER_ADDRESS", "DBUS_STARTER_BUS_TYPE"):
-                env.pop(key, None)
-            result = subprocess.run(["dbus-run-session", f"--config-file={bus_config}", "--", "qs", "-p", str(fixture),
-                                     "--no-duplicate", "--no-color"],
-                                    env=env, capture_output=True, text=True, timeout=25)
-            output = result.stdout + result.stderr
-            self.assertEqual(result.returncode, 0, output)
-            self.assertIn("SIDE_PANE_MONITOR_PASSED", output, output)
-            self.assertNotIn("FAIL!", output, output)
-            self.assertNotIn("SIDE_PANE_MONITOR_TIMEOUT", output, output)
-            self.assertNotIn("Binding loop", output, output)
+        output = run_qml(self, QML)
+        self.assertIn("SIDE_PANE_MONITOR_PASSED", output, output)
+        self.assertNotIn("SIDE_PANE_MONITOR_TIMEOUT", output, output)
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ Item {
     readonly property int notifId: activeNotif && activeNotif.id !== undefined ? Number(activeNotif.id) : NaN
     readonly property string appName: activeNotif ? String(activeNotif.appName || "") : ""
     readonly property string summary: activeNotif ? String(activeNotif.summary || "") : ""
-    readonly property string body: activeNotif ? String(activeNotif.body || "") : ""
+    readonly property string body: NotificationUtils.processNotificationBody(activeNotif?.body, appName)
     readonly property bool isCritical: NotificationUtils.isCriticalUrgency(activeNotif?.urgency)
     readonly property int count: Notifications.popupList ? Notifications.popupList.length : 0
 
@@ -40,16 +40,8 @@ Item {
     }
 
     function dismissCurrent() {
-        if (!isNaN(root.notifId)) {
+        if (root.activeNotif)
             Notifications.clearPopupById(root.notifId);
-        }
-        if (root.appName) {
-            Notifications.dismissPopupApp(root.appName);
-        }
-        if (isNaN(root.notifId) && !root.appName) {
-            Notifications.dismissAllPopups();
-        }
-        root.dismissRequested();
     }
 
     MouseArea {
@@ -60,22 +52,22 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
         onClicked: mouse => {
-            if (mouse.button === Qt.LeftButton && !isNaN(root.notifId)) {
-                Notifications.attemptInvokeAction(root.notifId, "default", false);
-            }
-            root.dismissCurrent();
+            const id = root.notifId;
+            if (mouse.button !== Qt.LeftButton || Notifications.attemptInvokeAction(id, "default", false))
+                Notifications.clearPopupById(id);
         }
     }
 
     HoverHandler {
-        onHoveredChanged: {
-            if (!root.appName)
-                return;
-            if (hovered)
-                Notifications.pauseGroupTimers(root.appName);
-            else
-                Notifications.resumeGroupTimers(root.appName);
+        id: hover
+        property Timer pausedTimer: null
+        readonly property Timer currentTimer: hovered && root.visible ? root.activeNotif?.timer ?? null : null
+        onCurrentTimerChanged: {
+            pausedTimer?.resume();
+            pausedTimer = currentTimer;
+            pausedTimer?.pause();
         }
+        Component.onDestruction: pausedTimer?.resume()
     }
 
     ColumnLayout {
@@ -190,6 +182,7 @@ Item {
             font.hintingPreference: Font.PreferFullHinting
             Layout.fillWidth: true
             visible: root.summary.length > 0
+            textFormat: Text.PlainText
             text: root.summary
             font.family: Config.theme.font
             font.pixelSize: Config.theme.fontSize
