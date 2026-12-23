@@ -57,11 +57,11 @@ Button {
 
     background: StyledRect {
         id: surface
-        variant: root.filled ? (root.destructive ? "errorcontainer" : "primary") : root.symbolTile || root.framed ? "pane" : "focus"
-        radius: root.kind === DeckAction.Icon ? Styling.pillRadius(height) : Styling.radius(root.symbolTile || root.framed ? -2 : -6)
+        variant: root.filled ? (root.destructive ? "errorcontainer" : "primary") : root.symbolTile || (root.framed && !root.selected) ? "pane" : "focus"
+        radius: root.kind === DeckAction.Icon || (root.framed && root.kind === DeckAction.Plain) ? Styling.pillRadius(height) : Styling.radius(root.symbolTile || root.framed ? -2 : -6)
         enableBorder: root.visualFocus
         backgroundOpacity: root.kind === DeckAction.Tab && root.selected ? 0
-            : root.selected || root.visualFocus || root.kind === DeckAction.Action || root.symbolTile ? 1 : 0
+            : root.selected || root.visualFocus || root.framed || root.kind === DeckAction.Action || root.symbolTile ? 1 : 0
         Behavior on backgroundOpacity { enabled: DeckMotion.enabled; NumberAnimation { duration: DeckMotion.closeDuration } }
         HoverTint { hovered: root.hovered && !root.selected; pressed: root.pressed && !root.selected }
     }

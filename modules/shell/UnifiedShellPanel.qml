@@ -92,6 +92,9 @@ PanelWindow {
                 item: barContent.visible ? barContent.barHitbox : null
             },
             Region {
+                item: barContent.visible ? barContent.statusHitbox : null
+            },
+            Region {
                 item: barContent.dashboardHitbox
             },
             Region {

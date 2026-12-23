@@ -8,7 +8,9 @@ import qs.modules.theme
 
 GridLayout {
     id: root
-    readonly property bool stacked: width < Styling.fontSize(0) * 33
+    // Keep the sky beside the month when stacking would cost the final week.
+    readonly property bool shortPage: height < Styling.fontSize(0) * 23
+    readonly property bool stacked: width < Styling.fontSize(0) * (shortPage ? 25 : 33)
     columns: stacked ? 1 : 2
     readonly property real skyWidth: Math.min(Styling.fontSize(0) * 16.8, width * 0.43)
     readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
@@ -38,7 +40,7 @@ GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: root.stacked
             Layout.preferredWidth: 1
-            Layout.preferredHeight: root.height * 0.22
+            Layout.preferredHeight: root.height * (root.shortPage ? 0.32 : 0.22)
             order: 0
             background: StyledRect {
                 variant: "pane"
@@ -103,7 +105,8 @@ GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             order: 1
-            spacing: Styling.fontSize(0) * 0.3
+            padding: Styling.fontSize(0) * (root.shortPage ? 0.35 : 0.7)
+            spacing: Styling.fontSize(0) * (root.shortPage ? 0.1 : 0.3)
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Styling.fontSize(0) * 0.2
@@ -159,7 +162,7 @@ GridLayout {
                     readonly property bool current: root.todayIndex >= index * 7 && root.todayIndex < index * 7 + 7
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumHeight: Styling.fontSize(0) * 1.6
+                    Layout.minimumHeight: Styling.fontSize(0) * (root.shortPage ? 1.2 : 1.6)
                     Layout.preferredHeight: 1
                     StyledRect {
                         anchors.centerIn: parent

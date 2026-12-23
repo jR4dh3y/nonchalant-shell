@@ -2,7 +2,7 @@
 
 Select **Settings → Shell → Bar → Style → Deck**. Position chooses the top or bottom edge.
 
-Deck keeps the compact workspace, window, and status strips. At the default 14px font, the bar is 32px high and reserves at most 40px including gaps.
+Deck groups workspaces on the left and status controls on the right. Each window gets a separate pill sized to its title. Long titles truncate and the window list scrolls to keep the focused window in view. At the default 14px font, the bar is 32px high and reserves at most 40px including gaps.
 
 ![Deck bar](../assets/demos/deck-bar.png)
 

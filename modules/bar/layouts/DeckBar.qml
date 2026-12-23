@@ -27,6 +27,7 @@ Item {
     readonly property bool dashboardInputActive: desk.isOpen
     readonly property Item dashboardHitbox: desk.hitbox
     readonly property alias barHitbox: hitbox
+    readonly property Item statusHitbox: reveal ? statusZone : null
     readonly property bool menuOpen: desk.isOpen
     readonly property string controlMode: desk.mode
     readonly property string networkLabel: NetworkService.ethernet ? "Wired" : NetworkService.wifiConnected ? NetworkService.activeSsid : "Offline"
@@ -65,7 +66,7 @@ Item {
         objectName: "deckHitbox"
         x: root.gap
         y: root.bottomPosition ? root.height - root.totalBarHeight : root.gap
-        width: root.reveal ? Math.max(0, root.width - root.gap * 2) : 0
+        width: root.reveal ? (taskZone.visible ? taskZone.x + tasks.width : navigationZone.width) : 0
         height: root.reveal ? root.barTargetHeight : 0
     }
     RowLayout {
@@ -89,6 +90,7 @@ Item {
         Behavior on opacity { enabled: DeckMotion.enabled; NumberAnimation { duration: DeckMotion.closeDuration } }
 
         StyledRect {
+            id: navigationZone
             objectName: "deckNavigationZone"
             Layout.preferredWidth: Math.min(root.width * (root.minimal ? 0.42 : 0.28), navigation.implicitWidth + root.padding * 2)
             Layout.fillHeight: true
@@ -116,19 +118,18 @@ Item {
                 }
             }
         }
-        StyledRect {
+        Item {
             id: taskZone
             objectName: "deckTaskZone"
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: !root.minimal && tasks.ids.length > 0
-            variant: "pane"
-            radius: Styling.radius(-8)
             DeckTasks {
                 id: tasks
                 objectName: "deckTasks"
-                anchors.fill: parent
-                anchors.margins: root.padding
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(parent.width, implicitWidth)
+                height: parent.height
                 screen: root.screen
                 compact: root.compact
                 onWindowsRequested: root.openControlMenu("windows")
@@ -136,13 +137,13 @@ Item {
         }
         Item {
             Layout.fillWidth: true
-            visible: !root.minimal && !taskZone.visible
+            visible: !taskZone.visible
         }
         StyledRect {
             id: statusZone
             objectName: "deckStatusZone"
             Layout.preferredWidth: status.implicitWidth + root.padding * 2
-            Layout.fillWidth: root.minimal
+            Layout.fillWidth: false
             Layout.fillHeight: true
             variant: "pane"
             radius: Styling.radius(-8)

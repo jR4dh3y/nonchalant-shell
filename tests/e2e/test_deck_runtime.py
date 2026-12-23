@@ -207,6 +207,34 @@ ShellRoot {
                 }
                 console.log("DECK_AGENT_USAGE_PASSED")
             }
+            function test_large_calendar_and_task_pills() {
+                const font = Config.theme.fontSize
+                try {
+                    host.width = 1024
+                    Config.theme.fontSize = 32
+                    GlobalShortcuts.run("today")
+                    const drawer = item("deckDrawer")
+                    tryCompare(drawer, "progress", 1)
+                    drawer.currentDate = new Date(2025, 2, 31)
+                    waitForCardEntrance()
+                    compare(item("deckCalendar").rowCount, 6)
+                    check(fitsIn("deckCalendarDay-31", "deckCalendar"), "sixth week fits at 1024x720 and 32px")
+                    drawer.close()
+                } finally {
+                    Config.theme.fontSize = font
+                    host.width = 1280
+                }
+                compositorState.windows = windows.slice(0, 2)
+                windows[0].title = "Edit"
+                windows[1].title = "Chat"
+                waitForRendering(content)
+                const first = item("deckTask-w1")
+                const second = item("deckTask-w2")
+                check(first.width < Styling.fontSize(0) * 10, "short titles use compact pills")
+                check(second.x > first.x + first.width, "window pills have a gap")
+                check(second.mapToItem(content, second.width, 0).x + first.width < item("deckStatusZone").mapToItem(content, 0, 0).x, "unused bar space stays empty")
+                console.log("DECK_PILLS_PASSED")
+            }
             function test_task_flyout_geometry() {
                 const drawer = item("deckDrawer")
                 for (const edge of ["top", "bottom"]) {
@@ -806,7 +834,7 @@ class DeckRuntimeTests(unittest.TestCase):
             # QtTest failures inside a test function print nothing here, so each function must prove it ran.
             markers = ["DECK_" + marker + "_PASSED" for marker in (
                 "FOOTPRINT", "ACTIONS", "ROUTES", "CONTROLS", "HIDDEN", "REFINEMENT", "LAUNCHER",
-                "NETWORK", "POWER", "BATTERY", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
+                "PILLS", "NETWORK", "POWER", "BATTERY", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
             markers.append("DECK_TRAY_PASSED" if env.get("DECK_TEST_PYTHON") else "DECK_TRAY_SKIPPED")
             missing = [marker for marker in markers if marker not in output]
             self.assertEqual(missing, [], output)
