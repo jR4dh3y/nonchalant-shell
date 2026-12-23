@@ -32,6 +32,7 @@ Slider {
             radius: Styling.pillRadius(height)
             variant: "focus"
             color: root.shellPalette.primary
+            DeckWave { tint: root.shellPalette.primary; active: root.available }
             enableBorder: false
         }
     }

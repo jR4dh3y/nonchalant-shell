@@ -7,7 +7,6 @@ import qs.modules.theme
 
 ColumnLayout {
     id: root
-    readonly property ShellPalette shellPalette: DisplayPalettes.forItem(root)
     property string armedAction: ""
     signal actionRequested(string action)
     spacing: Styling.fontSize(0) * 0.5
@@ -34,65 +33,80 @@ ColumnLayout {
         if (root.armedAction !== "") { root.armedAction = ""; confirmation.stop(); event.accepted = true; }
         else event.accepted = false;
     }
+    DeckBattery { Layout.fillWidth: true }
     DeckCard {
+        objectName: "deckBatteryProfiles"
         Layout.fillWidth: true
-        visible: !Battery.available && PowerProfile.availableProfiles.length > 0
-        title: "Power profile"
-        glyph: Icons.lightning
-        order: 0
-        Repeater {
-            model: PowerProfile.availableProfiles
-            DeckAction {
-                required property string modelData
-                Layout.fillWidth: true
-                accent: true
-                label: PowerProfile.getProfileDisplayName(modelData)
-                glyph: selected ? Icons.check : Icons.lightning
-                selected: PowerProfile.currentProfile === modelData
-                onClicked: PowerProfile.setProfile(modelData)
+        visible: PowerProfile.availableProfiles.length > 0
+        padding: root.spacing
+        order: 1
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: root.spacing
+            Repeater {
+                model: PowerProfile.availableProfiles
+                DeckAction {
+                    required property string modelData
+                    objectName: "deckProfile-" + modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    centerContents: true
+                    accent: true
+                    description: PowerProfile.getProfileDisplayName(modelData)
+                    label: root.width < Styling.fontSize(0) * 30 ? "" : description
+                    glyph: PowerProfile.getProfileIcon(modelData)
+                    selected: PowerProfile.currentProfile === modelData
+                    onClicked: PowerProfile.setProfile(modelData)
+                }
             }
         }
     }
-    DeckCard {
+    GridLayout {
         objectName: "deckPowerActions"
         Layout.fillWidth: true
-        title: "Session"
-        glyph: Icons.power
-        order: 1
-        spacing: Styling.fontSize(0) * 0.2
+        Layout.fillHeight: true
+        columns: 2
+        flow: GridLayout.TopToBottom
+        rows: 3
+        uniformCellWidths: true
+        uniformCellHeights: true
+        columnSpacing: root.spacing
+        rowSpacing: root.spacing
         Repeater {
             model: ["lock", "suspend", "hibernate", "logout", "reboot", "poweroff"]
             DeckAction {
+                id: actionTile
                 required property string modelData
                 objectName: "deckPower-" + modelData
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumWidth: 0
+                Layout.minimumHeight: 0
+                kind: DeckAction.Action
+                framed: true
+                rightPadding: selected ? root.spacing * 5 : padding
+                labelAlignment: Text.AlignLeft
+                padding: root.spacing * (root.width < Styling.fontSize(0) * 28 ? 1 : 2)
                 accent: true
                 destructive: modelData === "poweroff"
                 glyph: ({ lock: Icons.lock, suspend: Icons.suspend, hibernate: Icons.hibernate, logout: Icons.logout, reboot: Icons.reboot, poweroff: Icons.shutdown })[modelData]
-                label: root.armedAction === modelData ? "Click again to " + root.actionLabel(modelData).toLowerCase() : root.actionLabel(modelData)
+                label: root.actionLabel(modelData) + (selected ? "?" : "")
                 selected: root.armedAction === modelData
-                maximumLabelWidth: width
                 onClicked: root.choose(modelData)
-            }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: Styling.fontSize(0) * 0.3
-            Layout.minimumHeight: Styling.fontSize(0) * 2
-            StyledText {
-                Layout.fillWidth: true
-                text: root.armedAction ? "Click again within 3 seconds." : "Log out, restart, and shut down ask twice."
-                font.pixelSize: Styling.fontSize(-3)
-                color: root.shellPalette.overSurfaceVariant
-                wrapMode: Text.WordWrap
-            }
-            DeckAction {
-                objectName: "deckPowerCancel"
-                visible: root.armedAction !== ""
-                label: "Cancel"
-                onClicked: root.cancelConfirmation()
+
+                DeckAction {
+                    objectName: actionTile.selected ? "deckPowerCancel" : ""
+                    visible: actionTile.selected
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.margins: root.spacing / 2
+                    kind: DeckAction.Icon
+                    glyph: Icons.cancel
+                    ink: actionTile.ink
+                    description: "Cancel"
+                    onClicked: root.cancelConfirmation()
+                }
             }
         }
     }
-    Item { Layout.fillHeight: true }
 }

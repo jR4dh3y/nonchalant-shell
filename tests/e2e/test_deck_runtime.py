@@ -138,6 +138,10 @@ ShellRoot {
                 Config.bar.style = "deck"
                 tryVerify(() => item("deckClock") !== null)
                 Visibilities.registerDashboardController(output.name, item("deckSurface").parent)
+                waitForRendering(content)
+                const defaultPage = item("deckPage-controls")
+                const indicator = item("deckRailIndicator")
+                check(indicator.y === defaultPage.y && indicator.height === defaultPage.height, "rail indicator starts on the default page")
             }
             function init() {
                 Visibilities.closeActiveBarPopup()
@@ -151,9 +155,6 @@ ShellRoot {
             }
             function test_compact_footprint_and_populated_geometry() {
                 compare(content.barTargetHeight, 32)
-                const defaultPage = item("deckPage-controls")
-                const indicator = item("deckRailIndicator")
-                check(indicator.y === defaultPage.y && indicator.height === defaultPage.height, "rail indicator starts on the default page")
                 check(content.barTargetHeight + content.baseOuterMargin <= 40, "default reserved edge is at most 40px")
                 for (const position of ["top", "bottom"]) {
                     Config.bar.position = position
@@ -180,7 +181,7 @@ ShellRoot {
                 console.log("DECK_FOOTPRINT_PASSED")
             }
 
-            function test_agent_usage_flyout() {
+            function test_agent_usage_page() {
                 const settings = Config.bar.agentUsage
                 const providers = [...settings.providers]
                 const drawer = item("deckDrawer")
@@ -193,7 +194,8 @@ ShellRoot {
                         tryCompare(drawer, "isOpen", true)
                         compare(drawer.mode, "usage")
                         tryVerify(() => item("agentUsagePanel")?.opened ?? false)
-                        compare(item("deckPageRail").visible, false)
+                        compare(item("deckPageRail").visible, true)
+                        verify(item("deckPage-usage").selected)
                         settings.enabled = false
                         tryCompare(drawer, "isOpen", false)
                         tryCompare(item("agentUsageButton"), "visible", false)
@@ -204,6 +206,67 @@ ShellRoot {
                     Config.bar.position = "top"
                 }
                 console.log("DECK_AGENT_USAGE_PASSED")
+            }
+            function test_local_icons() {
+                for (const remote of ["https://example.invalid/icon", "HTTP://example.invalid/icon",
+                        "//example.invalid/icon", "file://example.invalid/icon", "ftp://example.invalid/icon"])
+                    compare(DeckActions.iconSource(remote), "")
+                compare(DeckActions.iconSource("/tmp/App Icon.png"), "file:///tmp/App%20Icon.png")
+                for (const local of ["file:///tmp/app.png", "image://icon/app", "image://qsimage/12/1", "qrc:/app.png"])
+                    compare(DeckActions.iconSource(local), local)
+                compare(DeckActions.iconSource("folder"), Quickshell.iconPath("folder", true))
+                console.log("DECK_LOCAL_ICONS_PASSED")
+            }
+            function test_static_weather() {
+                const duration = Config.theme.animDuration
+                const available = WeatherService.dataAvailable
+                try {
+                    Config.theme.animDuration = 0
+                    WeatherService.dataAvailable = true
+                    GlobalShortcuts.run("today")
+                    tryVerify(() => item("deckWeatherScene")?.visible === true)
+                    waitForRendering(content)
+                    const sky = item("deckWeatherScene")
+                    const body = sky.celestialBodyItem
+                    check(!sky.animationsEnabled, "Today respects disabled motion")
+                    body.progress = 0
+                    const start = body.x
+                    body.progress = 0.5
+                    check(body.x !== start && body.x === body.posX, "sun snaps to its position without animation")
+                    item("deckDrawer").close()
+                    console.log("DECK_STATIC_WEATHER_PASSED")
+                } finally {
+                    WeatherService.dataAvailable = available
+                    Config.theme.animDuration = duration
+                }
+            }
+            function test_large_calendar_and_task_pills() {
+                const font = Config.theme.fontSize
+                try {
+                    host.width = 1024
+                    Config.theme.fontSize = 32
+                    GlobalShortcuts.run("today")
+                    const drawer = item("deckDrawer")
+                    tryCompare(drawer, "progress", 1)
+                    drawer.currentDate = new Date(2025, 2, 31)
+                    waitForCardEntrance()
+                    compare(item("deckCalendar").rowCount, 6)
+                    check(fitsIn("deckCalendarDay-31", "deckCalendar"), "sixth week fits at 1024x720 and 32px")
+                    drawer.close()
+                } finally {
+                    Config.theme.fontSize = font
+                    host.width = 1280
+                }
+                compositorState.windows = windows.slice(0, 2)
+                windows[0].title = "Edit"
+                windows[1].title = "Chat"
+                waitForRendering(content)
+                const first = item("deckTask-w1")
+                const second = item("deckTask-w2")
+                check(first.width < Styling.fontSize(0) * 10, "short titles use compact pills")
+                check(second.x > first.x + first.width, "window pills have a gap")
+                check(second.mapToItem(content, second.width, 0).x + first.width < item("deckStatusZone").mapToItem(content, 0, 0).x, "unused bar space stays empty")
+                console.log("DECK_PILLS_PASSED")
             }
             function test_task_flyout_geometry() {
                 const drawer = item("deckDrawer")
@@ -219,7 +282,7 @@ ShellRoot {
                             tryVerify(() => Math.abs(drawer.height - Math.min(host.height - content.barTargetHeight - content.baseOuterMargin - Styling.fontSize(0) * 2, drawer.preferredHeight)) < 6)
                             check(drawer.x >= 0 && drawer.x + drawer.width <= host.width + 1, route + " stays within output")
                             check(drawer.y >= 0 && drawer.y + drawer.height <= host.height + 1, route + " fits above or below bar")
-                            check(item("deckPageRail").visible === drawer.dash, route + " shows the page rail only on dash pages")
+                            check(item("deckPageRail").visible, route + " keeps the shared rail")
                             compare(item("deckWindowSearch"), null)
                             GlobalShortcuts.run(route)
                             tryCompare(drawer, "isOpen", false)
@@ -238,6 +301,19 @@ ShellRoot {
                 compare(drawer.x, dashX)
                 const indicator = item("deckRailIndicator")
                 tryVerify(() => Math.abs(indicator.y - item("deckPage-today").y) < 1, 2000, "rail indicator settles on the selected page")
+                check(item("deckTodayDate").height < drawer.height / 3, "date stays compact")
+                check(item("deckMonth").width < drawer.pageWidth * 0.7, "calendar stays beside the weather")
+                check(item("deckTodayWeather").height > drawer.height / 2, "weather scene has space below the date")
+                const railWidth = drawer.railWidth
+                const skyWidth = item("deckTodayWeather").width
+                Config.bar.deckIconsOnly = true
+                tryCompare(item("deckPage-today"), "label", "")
+                check(drawer.railWidth < railWidth, "icon rail frees page width")
+                compare(item("deckPage-today").Accessible.name, "Today")
+                waitForRendering(content)
+                check(Math.abs(item("deckTodayWeather").width - skyWidth) < 2, "weather width is independent of rail labels")
+                Config.bar.deckIconsOnly = false
+                tryCompare(item("deckPage-today"), "label", "Today")
                 const lastDay = item("deckCalendarDay-" + item("deckCalendar").daysInMonth)
                 check(lastDay.mapToItem(drawer, 0, lastDay.height).y <= drawer.height, "last calendar week is visible")
                 for (const card of ["deckTodayDate", "deckTodayWeather", "deckMonth"])
@@ -248,9 +324,23 @@ ShellRoot {
                 keyClick(Qt.Key_Backtab, Qt.ControlModifier | Qt.ShiftModifier)
                 compare(drawer.mode, "today")
                 GlobalShortcuts.run("power")
-                tryVerify(() => drawer.width < dashWidth, 2000, "power is a compact flyout rather than the dash")
-                check(!item("deckPageRail").visible, "flyouts hide the page rail")
+                tryCompare(drawer, "mode", "power")
+                compare(drawer.width, dashWidth)
+                compare(drawer.x, dashX)
+                check(item("deckPageRail").visible && item("deckPage-power").selected, "power keeps the shared rail")
                 GlobalShortcuts.run("power")
+                tryCompare(drawer, "isOpen", false)
+                click("deckMenu")
+                tryCompare(drawer, "mode", "controls")
+                for (const [button, page] of [["deckNetwork", "connections"], ["deckVolume", "controls"], ["deckInbox", "alerts"], [item("deckBattery").visible ? "deckBattery" : "deckPowerTrigger", "power"], ["deckClock", "today"]]) {
+                    click(button)
+                    tryCompare(drawer, "mode", page)
+                    verify(item("deckPage-" + page).selected)
+                    compare(drawer.progress, 1)
+                    compare(drawer.width, dashWidth)
+                    compare(drawer.x, dashX)
+                }
+                click("deckMenu")
                 tryCompare(drawer, "isOpen", false)
                 const busyPips = item("deckWorkspace-ws1-pips")
                 check(busyPips.visible && busyPips.children.length >= 4, "workspace occupancy pips stay in the bar")
@@ -315,8 +405,16 @@ ShellRoot {
                 check(frame.x < Styling.fontSize(0) && frame.y >= runMenu.barClearance - 1, "launcher unrolls under the launcher button")
                 check(runMenu.hitbox === frame, "launcher frame receives input")
                 tryVerify(() => findChild(runMenu, "deckLauncherInput").activeFocus)
-                keyClick(Qt.Key_Tab)
-                compare(GlobalStates.launcherMode, "projects")
+                const list = findChild(runMenu, "deckLauncherList")
+                tryVerify(() => list.count > 1)
+                keyClick(Qt.Key_Down)
+                compare(list.currentIndex, 1)
+                compare(list.currentItem.name, launcher.resultsModel[1].name)
+                verify(list.currentItem.current)
+                keyClick(Qt.Key_Up)
+                compare(list.currentIndex, 0)
+                compare(findChild(runMenu, "deckLauncherProjects"), null)
+                compare(findChild(runMenu, "deckLauncherApps"), null)
                 keyClick(Qt.Key_Tab)
                 compare(GlobalStates.launcherMode, "apps")
                 screenState.launcher = false
@@ -325,6 +423,23 @@ ShellRoot {
                 console.log("DECK_LAUNCHER_PASSED")
             }
             function test_window_and_workspace_actions() {
+                windows[0].title = "Editor"
+                waitForRendering(content)
+                const task = item("deckTask-w1")
+                const icon = item("deckTask-w1-artwork").visible ? item("deckTask-w1-artwork") : item("deckTask-w1-glyph")
+                const label = item("deckTask-w1-label")
+                const start = icon.mapToItem(task, 0, 0).x
+                const end = label.mapToItem(task, label.width, 0).x
+                check(Math.abs(start - (task.width - end)) <= 2, "task icon and title share a centered group")
+                check(Math.abs(icon.mapToItem(task, 0, icon.height / 2).y - task.height / 2) <= 1, "task icon is vertically centered")
+                const metrics = Qt.createQmlObject('import QtQuick; TextMetrics {}', test)
+                metrics.font = label.font
+                metrics.text = label.text
+                metrics.renderType = label.renderType
+                const ink = metrics.tightBoundingRect
+                const center = label.mapToItem(task, 0, label.baselineOffset + ink.y + ink.height / 2)
+                check(Math.abs(center.y - task.height / 2) <= 1, "painted task text is centered")
+                metrics.destroy()
                 click("deckTask-w1")
                 compare(CompositorService.backend.lastAction, "focus:w1")
                 click("deckTask-w1", Qt.MiddleButton)
@@ -425,6 +540,16 @@ ShellRoot {
                     const strip = item(channel + "-slider").mapToItem(item("deckDrawer"), 0, 0)
                     check(strip.y >= 0 && strip.y + item(channel + "-slider").height <= item("deckDrawer").height, channel + " fits in the fixed drawer")
                 }
+                const devices = item("deckOutputDevices")
+                const faderHeight = slider.height
+                const section = item("deckDeviceSection")
+                const initialHeight = section.height
+                const extraRows = Qt.createQmlObject('import QtQuick; Item { implicitHeight: 800 }', devices.contentChildren[0])
+                tryVerify(() => section.height > initialHeight && devices.contentHeight > devices.height)
+                compare(slider.height, faderHeight)
+                extraRows.destroy()
+                tryCompare(section, "height", initialHeight)
+                compare(slider.height, faderHeight)
                 const before = Audio.sink.audio.volume
                 mouseWheel(slider, slider.width / 2, slider.height / 2, 0, -120)
                 tryVerify(() => Audio.sink.audio.volume < before, 2000, "custom fader wheel changes output")
@@ -447,7 +572,7 @@ ShellRoot {
                 tryVerify(() => item("deckNoticeDismiss-" + dismissible.id) !== null)
                 const dismissId = dismissible.id
                 click("deckNoticeDismiss-" + dismissId)
-                check(!Notifications.list.some(notice => notice.id === dismissId), "inbox dismissal removes the actual notification")
+                tryVerify(() => !Notifications.list.some(notice => notice.id === dismissId), 1500, "inbox dismissal removes the actual notification after its exit")
                 console.log("DECK_CONTROLS_PASSED")
             }
             function test_narrow_output_keeps_controls_reachable() {
@@ -462,6 +587,10 @@ ShellRoot {
                     for (const name of ["deckChannels", "deckOutput", "deckInput", "deckDisplay", "deckQuickToggles",
                             "deckToggleWifi", "deckToggleDnd", "deckDeviceSection", "deckOutputDevices"])
                         check(fitsIn(name, "deckPageContent"), name + " stays inside the page at " + width)
+                    const outputCard = item("deckOutputCard")
+                    const outputSlider = item("deckOutput-slider")
+                    const cx = outputSlider.mapToItem(outputCard, outputSlider.width / 2, 0).x
+                    check(Math.abs(cx - outputCard.width / 2) <= 1, "output centered in its card")
                     const channels = item("deckChannels")
                     const rack = item("deckRack")
                     const levels = channels.mapToItem(item("deckPageContent"), 0, 0)
@@ -515,24 +644,74 @@ ShellRoot {
                 // Usage that loads while the launcher is open reorders Frequent without a reopen.
                 const saved = apps[apps.length - 2]
                 const loaded = {}
+                for (const app of apps.slice(0, 3))
+                    loaded[app.id] = { count: 1, lastUsed: Date.now() }
                 loaded[saved.id] = { count: 9, lastUsed: Date.now() }
                 UsageTracker.usageData = loaded
                 UsageTracker.usageDataReady()
                 compare(launcher.frequent[0].id, saved.id)
+                const tile = findChild(runMenu, "deckLauncherFrequent-" + saved.id)
+                tryVerify(() => tile.width > 0 && tile.mapToItem(runMenu, 0, 0).y > findChild(runMenu, "deckLauncherInput").mapToItem(runMenu, 0, 0).y)
+                mouseMove(tile, tile.width / 2, tile.height / 2)
+                tryCompare(tile, "hovered", true)
+                wait(Motion.hoverDuration + 50)
+                const shot = grabImage(runMenu)
+                const pos = tile.mapToItem(runMenu, 0, 0)
+                function pixel(x, y) { return shot.pixel(Math.round(pos.x + x), Math.round(pos.y + y)) }
+                function hasInk(from, to) {
+                    for (let y = Math.floor(tile.height * from); y < tile.height * to; ++y) {
+                        const background = pixel(Math.floor(tile.width * 0.1), y)
+                        for (let x = Math.floor(tile.width * 0.25); x < tile.width * 0.75; ++x) {
+                            if (!Qt.colorEqual(pixel(x, y), background))
+                                return true
+                        }
+                    }
+                    return false
+                }
+                check(hasInk(0.15, 0.55), "hover preserves the app icon")
+                check(hasInk(0.7, 0.92), "hover preserves the app name")
+                keyClick(Qt.Key_Tab)
+                keyClick(Qt.Key_Backtab)
+                verify(findChild(runMenu, "deckLauncherInput").activeFocus)
                 UsageTracker.usageData = {}
                 screenState.launcher = false
                 tryCompare(launcher, "progress", 0)
                 console.log("DECK_FREQUENT_PASSED")
             }
+            function test_battery_row() {
+                GlobalShortcuts.run("power")
+                const drawer = item("deckDrawer")
+                tryCompare(drawer, "progress", 1)
+                const card = item("deckBatteryCharge")
+                // Exercise the layout on hosts without a battery as well.
+                card.visible = true
+                const track = item("deckChargeTrack")
+                const percent = item("deckChargePercent")
+                const status = item("deckChargeStatus")
+                for (const width of [360, 1280]) {
+                    host.width = width
+                    waitForCardEntrance()
+                    check(track.width > 0 && percent.x + percent.width <= track.x
+                        && track.x + track.width <= status.x, "charge track sits between percentage and status")
+                    for (const label of [percent, status])
+                        check(Math.abs(label.y + label.height / 2 - track.y - track.height / 2) <= 1,
+                            "battery readouts share the track centerline")
+                }
+                drawer.close()
+                tryCompare(drawer, "progress", 0)
+                console.log("DECK_BATTERY_PASSED")
+            }
             function test_power_confirmation() {
                 GlobalShortcuts.run("power")
                 const drawer = item("deckDrawer")
                 tryCompare(drawer, "progress", 1)
+                compare(item("deckPage-battery"), null)
+                check(!item("deckPowerCancel"), "no confirmation prompt before an action is armed")
                 const restart = item("deckPower-reboot")
                 const restartY = restart.mapToItem(host, 0, 0).y
                 click("deckPower-reboot")
                 compare(restart.mapToItem(host, 0, 0).y, restartY)
-                check(item("deckPower-reboot").label.indexOf("Click again") === 0, "restart arms without executing")
+                check(item("deckPower-reboot").label === "Restart?", "restart arms without executing")
                 check(item("deckPowerCancel").visible, "armed action can be cancelled")
                 click("deckPowerCancel")
                 compare(item("deckPower-reboot").label, "Restart")
@@ -549,20 +728,23 @@ ShellRoot {
                 if (shellRoot.trayPython === "") { console.log("DECK_TRAY_SKIPPED"); return; }
                 tryVerify(() => SystemTray.items.values.length === 2, 5000)
                 GlobalShortcuts.run("dashboard")
-                GlobalShortcuts.run("tray")
                 tryCompare(item("deckDrawer"), "progress", 1)
+                compare(item("deckDrawer").mode, "controls")
+                compare(item("deckPage-tray"), null)
+                compare(item("deckPage-battery"), null)
+                compare(item("deckTray"), null)
                 tryVerify(() => item("deckTrayItem-test-0") !== null)
                 click("deckTrayItem-test-0")
                 tryCompare(item("deckDrawer"), "isOpen", false)
                 const events = fixtureCall(["State"]).events
                 check(events.length === 1 && events[0].activate === true, "tray activation reaches real service")
                 GlobalShortcuts.run("dashboard")
-                GlobalShortcuts.run("tray")
                 tryCompare(item("deckDrawer"), "progress", 1)
                 click("deckTrayItem-test-0", Qt.RightButton)
                 tryVerify(() => item("deckTrayMenu-Unavailable action") !== null)
                 check(!item("deckTrayMenu-Unavailable action").enabled, "disabled menu action stays disabled")
                 click("deckTrayBack")
+                tryVerify(() => item("deckTrayStrip").visible)
                 click("deckTrayItem-test-1")
                 tryVerify(() => item("deckTrayMenu-More actions") !== null)
                 click("deckTrayMenu-More actions")
@@ -571,7 +753,6 @@ ShellRoot {
                 tryCompare(item("deckDrawer"), "isOpen", false)
                 check(fixtureCall(["State"]).events.some(event => event.item === "test-1" && event.menu === 3), "nested menu dispatch reaches real app")
                 GlobalShortcuts.run("dashboard")
-                GlobalShortcuts.run("tray")
                 tryCompare(item("deckDrawer"), "progress", 1)
                 click("deckTrayItem-test-1")
                 fixtureCall(["SetCount", "0"])
@@ -586,6 +767,17 @@ ShellRoot {
                 GlobalShortcuts.run("stats")
                 tryCompare(drawer, "isOpen", true)
                 check(drawer.sampling, "resource sampling starts for resource page")
+                waitForCardEntrance()
+                const download = item("deckDownload")
+                const graph = item("deckDownload-chart")
+                const graphWidth = graph.width
+                verify(graphWidth > 0)
+                for (const rate of [0, 999, 1024, 1024 * 1024 * 1234]) {
+                    download.speed = rate
+                    waitForRendering(content)
+                    compare(graph.width, graphWidth)
+                    compare(item("deckUpload-chart").width, graphWidth)
+                }
                 GlobalShortcuts.run("controls")
                 check(!drawer.sampling, "resource sampling stops on page switch")
                 compositorState.fullscreenOutputs = [output.name]
@@ -637,6 +829,12 @@ class DeckRuntimeTests(unittest.TestCase):
                     (modules / source.name).symlink_to(source, target_is_directory=source.is_dir())
             shutil.copytree(ROOT / "modules/services", modules / "services")
             (modules / "services/compositor/NiriBackend.qml").write_text(BACKEND)
+            # The network test owns its AP list. The 2.5 s nmcli poll otherwise
+            # replaces it mid-scroll on the isolated bus.
+            network = modules / "services/NetworkService.qml"
+            source = network.read_text()
+            self.assertIn("updateDebouncer.restart();", source)
+            network.write_text(source.replace("updateDebouncer.restart();", "return;"))
             install_fake_audio_nodes(modules / "services/Audio.qml")
             install_fake_brightness_monitors(modules / "services/Brightness.qml")
             (fixture / "shell.qml").write_text(QML)
@@ -669,7 +867,7 @@ class DeckRuntimeTests(unittest.TestCase):
             # QtTest failures inside a test function print nothing here, so each function must prove it ran.
             markers = ["DECK_" + marker + "_PASSED" for marker in (
                 "FOOTPRINT", "ACTIONS", "ROUTES", "CONTROLS", "HIDDEN", "REFINEMENT", "LAUNCHER",
-                "NETWORK", "POWER", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
+                "LOCAL_ICONS", "STATIC_WEATHER", "PILLS", "NETWORK", "POWER", "BATTERY", "NARROW", "FOCUS", "FREQUENT", "AGENT_USAGE")]
             markers.append("DECK_TRAY_PASSED" if env.get("DECK_TEST_PYTHON") else "DECK_TRAY_SKIPPED")
             missing = [marker for marker in markers if marker not in output]
             self.assertEqual(missing, [], output)

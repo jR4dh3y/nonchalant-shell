@@ -41,6 +41,7 @@ Item {
         || (layoutLoader.item?.trayInputActive ?? false)
         || (layoutLoader.item?.popupInputActive ?? false)
 
+    readonly property Item statusHitbox: layoutLoader.item?.statusHitbox ?? null
     readonly property Item barHitbox: (layoutLoader.item && layoutLoader.item.barHitbox) ? layoutLoader.item.barHitbox : fallbackHitbox
     readonly property Item dashboardHitbox: (layoutLoader.item && layoutLoader.item.dashboardHitbox) ? layoutLoader.item.dashboardHitbox : fallbackHitbox
     // Island/Pills: the OSD / notification drop under the collapsed bar.

@@ -49,7 +49,8 @@ ColumnLayout {
             DeckAction {
                 objectName: "deckConnectionWifi"
                 glyph: Icons.wifiHigh
-                label: "Wi-Fi"
+                description: "Wi-Fi"
+                kind: DeckAction.Icon
                 accent: true
                 selected: !root.bluetooth
                 onClicked: if (root.bluetooth) root.tabRequested("wifi")
@@ -57,7 +58,8 @@ ColumnLayout {
             DeckAction {
                 objectName: "deckConnectionBluetooth"
                 glyph: Icons.bluetooth
-                label: "Bluetooth"
+                description: "Bluetooth"
+                kind: DeckAction.Icon
                 accent: true
                 selected: root.bluetooth
                 onClicked: if (!root.bluetooth) root.tabRequested("bluetooth")
@@ -99,16 +101,13 @@ ColumnLayout {
         objectName: "deckConnectionCurrent"
         Layout.fillWidth: true
         order: 1
-        title: "Current"
-        glyph: root.bluetooth ? Icons.bluetooth : NetworkService.ethernet ? Icons.ethernet : Icons.wifiHigh
         StyledText {
             Layout.fillWidth: true
             // Status only stands in for an empty connection; scans don't push it in.
             visible: root.bluetooth ? connectedDevices.devices.length === 0 : connectedNetworks.networks.length === 0
-            text: root.bluetooth ? (BluetoothService.discovering ? "Looking for devices…" : BluetoothService.enabled ? "No device connected" : "Bluetooth is turned off")
+            text: root.bluetooth ? (BluetoothService.enabled ? "No device connected" : "Bluetooth is turned off")
                 : NetworkService.ethernet ? "Ethernet connected"
-                : NetworkService.wifiConnecting ? "Connecting…" : NetworkService.wifiScanning ? "Looking for networks…"
-                : NetworkService.wifiEnabled ? "Not connected" : "Wi-Fi is turned off"
+                : NetworkService.wifiConnecting ? "Connecting…" : NetworkService.wifiEnabled ? "Not connected" : "Wi-Fi is turned off"
             wrapMode: Text.WordWrap
             color: root.shellPalette.overSurfaceVariant
             font.pixelSize: Styling.fontSize(-1)
@@ -134,8 +133,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         order: 2
-        title: root.bluetooth ? (BluetoothService.discovering ? "Devices · Scanning…" : "Devices")
-            : NetworkService.wifiScanning ? "Available networks · Scanning…" : "Available networks"
+        title: (root.bluetooth ? BluetoothService.discovering : NetworkService.wifiScanning) ? "Scanning…" : ""
         // The card heading stays fixed; only the list below it scrolls.
         ScrollView {
             id: networkList
@@ -172,14 +170,14 @@ ColumnLayout {
                 }
                 StyledText {
                     visible: !root.bluetooth && NetworkService.wifiEnabled && availableNetworks.networks.length === 0 && !NetworkService.wifiScanning
-                    text: "No other networks found. Try scanning again."
+                    text: "No other networks found"
                     color: root.shellPalette.overSurfaceVariant
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                 }
                 StyledText {
-                    visible: root.bluetooth && BluetoothService.devices.filter(device => !device.connected).length === 0
-                    text: BluetoothService.enabled ? BluetoothService.discovering ? "Searching for nearby devices… Put your device in pairing mode." : "No new devices found. Scan to search again." : "Turn Bluetooth on to see devices."
+                    visible: root.bluetooth && BluetoothService.enabled && BluetoothService.devices.filter(device => !device.connected).length === 0
+                    text: BluetoothService.discovering ? "Put your device in pairing mode" : "No new devices found"
                     color: root.shellPalette.overSurfaceVariant
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap

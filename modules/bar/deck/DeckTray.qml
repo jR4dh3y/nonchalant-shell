@@ -19,7 +19,62 @@ ColumnLayout {
     onItemsChanged: if (menuItem && !items.includes(menuItem)) resetMenu()
     spacing: Styling.fontSize(0) * 0.5
     DeckCard {
+        objectName: "deckTrayStrip"
+        Layout.fillWidth: true
+        visible: root.menu === null
+        padding: root.spacing / 2
+        order: 2
+        Flickable {
+            id: strip
+            Layout.fillWidth: true
+            Layout.preferredHeight: Styling.fontSize(0) * 2
+            contentWidth: icons.implicitWidth
+            contentHeight: height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.HorizontalFlick
+            WheelHandler {
+                enabled: strip.contentWidth > strip.width
+                onWheel: event => {
+                    strip.contentX = Math.max(0, Math.min(strip.contentWidth - strip.width,
+                        strip.contentX - (event.angleDelta.y || event.angleDelta.x)));
+                    event.accepted = true;
+                }
+            }
+            Row {
+                id: icons
+                spacing: root.spacing / 2
+                Repeater {
+                    model: SystemTray.items
+                    DeckAction {
+                        required property SystemTrayItem modelData
+                        objectName: "deckTrayItem-" + (modelData?.id ?? "")
+                        kind: DeckAction.Icon
+                        imageSource: DeckActions.iconSource(modelData?.icon ?? "")
+                        glyph: Icons.apps
+                        description: modelData?.title || modelData?.id || "Background app"
+                        onClicked: {
+                            if (!modelData) return;
+                            if (modelData.onlyMenu && modelData.hasMenu) {
+                                root.showMenu(modelData);
+                            } else {
+                                modelData.activate();
+                                root.actionTriggered();
+                            }
+                        }
+                        onSecondaryClicked: if (modelData?.hasMenu) root.showMenu(modelData)
+                    }
+                }
+            }
+        }
+    }
+    function showMenu(item: SystemTrayItem): void {
+        menuItem = item;
+        menu = item.menu;
+    }
+    DeckCard {
         objectName: "deckTrayHeader"
+        visible: root.menu !== null
         Layout.fillWidth: true
         order: 0
         padding: Styling.fontSize(0) * 0.4
@@ -28,7 +83,6 @@ ColumnLayout {
             Layout.preferredHeight: Styling.fontSize(0) * 2
             DeckAction {
                 objectName: "deckTrayBack"
-                visible: root.menu !== null
                 glyph: Icons.caretLeft
                 label: "Back"
                 onClicked: {
@@ -40,8 +94,7 @@ ColumnLayout {
             }
             StyledText {
                 Layout.fillWidth: true
-                Layout.leftMargin: root.menu === null ? Styling.fontSize(0) * 0.4 : 0
-                text: root.menuItem ? (root.menuItem.title || root.menuItem.id) : "Background apps"
+                text: root.menuItem ? (root.menuItem.title || root.menuItem.id) : ""
                 elide: Text.ElideRight
                 font.weight: Font.DemiBold
             }
@@ -49,6 +102,7 @@ ColumnLayout {
     }
     DeckCard {
         objectName: "deckTrayBody"
+        visible: root.menu !== null
         Layout.fillWidth: true
         Layout.fillHeight: true
         order: 1
@@ -64,28 +118,6 @@ ColumnLayout {
             ColumnLayout {
                 width: list.availableWidth
                 spacing: Styling.fontSize(0) * 0.5
-                Flow {
-                    visible: root.menu === null
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: implicitHeight
-                    spacing: Styling.fontSize(0) * 0.5
-                    Repeater {
-                        model: SystemTray.items
-                        DeckAction {
-                            required property SystemTrayItem modelData
-                            objectName: "deckTrayItem-" + (modelData?.id ?? "")
-                            imageSource: modelData?.icon ?? ""
-                            label: modelData?.title || modelData?.id || "Background app"
-                            description: label + " · Right-click for menu"
-                            onClicked: {
-                                if (!modelData) return;
-                                if (modelData.onlyMenu && modelData.hasMenu) { root.menuItem = modelData; root.menu = modelData.menu; }
-                                else { modelData.activate(); root.actionTriggered(); }
-                            }
-                            onSecondaryClicked: if (modelData?.hasMenu) { root.menuItem = modelData; root.menu = modelData.menu; }
-                        }
-                    }
-                }
                 QsMenuOpener { id: opener; menu: root.menu }
                 Repeater {
                     model: root.menu ? (opener.children?.values ?? []) : []
@@ -95,7 +127,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         visible: modelData !== null && !modelData.isSeparator
                         enabled: modelData?.enabled ?? false
-                        imageSource: modelData?.icon ?? ""
+                        imageSource: DeckActions.iconSource(modelData?.icon ?? "")
                         glyph: modelData?.hasChildren ? Icons.caretRight : (modelData?.checkState === Qt.Checked ? Icons.check : "")
                         label: modelData?.text ?? ""
                         maximumLabelWidth: root.width
@@ -107,11 +139,6 @@ ColumnLayout {
                             } else { modelData.triggered(); root.actionTriggered(); }
                         }
                     }
-                }
-                StyledText {
-                    visible: SystemTray.items.values.length === 0
-                    text: "No background apps in the system tray."
-                    color: root.shellPalette.overSurfaceVariant
                 }
             }
         }

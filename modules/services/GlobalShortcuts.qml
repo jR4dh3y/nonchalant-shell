@@ -184,6 +184,10 @@ Singleton {
     }
 
     function toggleProjects() {
+        if (Config.bar?.style === "deck") {
+            toggleLauncher();
+            return;
+        }
         if (toggleIslandLauncher("projects", GlobalStates.clearProjectPickerState))
             return;
 

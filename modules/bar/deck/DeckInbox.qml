@@ -19,11 +19,6 @@ ColumnLayout {
         const minutes = Math.max(0, Math.floor((clock.date.getTime() - time) / 60000));
         return minutes < 1 ? "now" : minutes < 60 ? minutes + "m" : minutes < 1440 ? Math.floor(minutes / 60) + "h" : Math.floor(minutes / 1440) + "d";
     }
-    function iconSource(notice: Notifications.Notif): string {
-        const icon = notice.image || notice.appIcon;
-        if (icon === "") return "";
-        return icon.startsWith("/") ? "file://" + icon : icon.includes("://") ? icon : Quickshell.iconPath(icon, true);
-    }
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     NotificationClear { id: clearMotion; targetItem: list }
@@ -36,21 +31,16 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             spacing: Styling.fontSize(0) * 0.3
-            StyledText {
-                Layout.fillWidth: true
-                Layout.leftMargin: Styling.fontSize(0) * 0.4
-                text: "Notifications"
-                font.weight: Font.DemiBold
-            }
             DeckAction {
                 objectName: "deckInboxDnd"
                 glyph: Notifications.silent ? Icons.bellSlash : Icons.bell
-                label: "Do not disturb"
+                kind: DeckAction.Icon
                 accent: true
                 selected: Notifications.silent
                 description: Notifications.silent ? "Do not disturb is on" : "Do not disturb is off"
                 onClicked: Notifications.toggleSilent()
             }
+            Item { Layout.fillWidth: true }
             DeckAction {
                 objectName: "deckInboxClear"
                 kind: DeckAction.Icon
@@ -82,6 +72,10 @@ ColumnLayout {
                     readonly property bool isCritical: NotificationUtils.isCriticalUrgency(modelData.urgency)
                     Layout.fillWidth: true
                     order: index + 1
+                    NotificationClear {
+                        id: dismissMotion
+                        targetItem: notice
+                    }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Styling.fontSize(0) * 0.6
@@ -96,7 +90,7 @@ ColumnLayout {
                                 id: noticeIcon
                                 anchors.fill: parent
                                 anchors.margins: parent.width * 0.2
-                                source: root.iconSource(notice.modelData)
+                                source: DeckActions.iconSource(notice.modelData.image) || DeckActions.iconSource(notice.modelData.appIcon)
                                 sourceSize.width: width * 2
                                 sourceSize.height: height * 2
                                 fillMode: Image.PreserveAspectFit
@@ -159,12 +153,12 @@ ColumnLayout {
                             controlHeight: Styling.fontSize(0) * 1.8
                             glyph: Icons.cancel
                             description: "Dismiss " + notice.modelData.summary
-                            onClicked: Notifications.discardNotification(notice.modelData.id)
+                            onClicked: dismissMotion.clearIds([notice.modelData.id])
                         }
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        visible: notice.modelData.actions.length > 0
+                        visible: !notice.modelData.isCached && notice.modelData.actions.length > 0
                         spacing: Styling.fontSize(0) * 0.4
                         Repeater {
                             model: notice.modelData.actions

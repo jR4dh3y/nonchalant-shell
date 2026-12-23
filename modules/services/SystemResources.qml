@@ -13,6 +13,8 @@ pragma ComponentBehavior: Bound
 Singleton {
     id: root
 
+    signal networkSampled()
+
     // CPU metrics
     property real cpuUsage: 0.0
     property string cpuModel: ""
@@ -108,6 +110,7 @@ Singleton {
                     if (stats.network) {
                         root.networkDownloadSpeed = stats.network.download || 0;
                         root.networkUploadSpeed = stats.network.upload || 0;
+                        root.networkSampled();
                     }
                     
                     if (stats.gpu) {

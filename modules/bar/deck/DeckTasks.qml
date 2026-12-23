@@ -18,7 +18,7 @@ Item {
     property list<string> ids: []
     readonly property int focusedIndex: windows.findIndex(window => window.is_focused)
     readonly property real unit: Styling.fontSize(0) * 2
-    readonly property real tabWidth: compact ? unit : Math.max(unit, Math.min(unit * 5.2, width / Math.max(1, Math.min(ids.length, 4))))
+    implicitWidth: tabs.implicitWidth
     signal windowsRequested()
     implicitHeight: unit
     onOrderChanged: ids = windows.map(window => window.id)
@@ -26,14 +26,14 @@ Item {
 
     function followFocus(): void {
         Qt.callLater(() => {
-            const left = Math.max(0, root.focusedIndex) * (root.tabWidth + tabs.spacing);
+            const focused = buttons.itemAt(root.focusedIndex);
+            const left = focused?.x ?? 0;
             viewport.contentX = Math.max(0, Math.min(
-                left < viewport.contentX ? left : Math.max(viewport.contentX, left + root.tabWidth - viewport.width),
+                left < viewport.contentX ? left : Math.max(viewport.contentX, left + (focused?.width ?? 0) - viewport.width),
                 Math.max(0, viewport.contentWidth - viewport.width)));
         });
     }
     onFocusedIndexChanged: followFocus()
-    onTabWidthChanged: followFocus()
 
     Flickable {
         id: viewport
@@ -48,7 +48,9 @@ Item {
         Row {
             id: tabs
             spacing: Styling.fontSize(0) * 0.25
+            onPositioningComplete: root.followFocus()
             Repeater {
+                id: buttons
                 model: root.ids
                 DeckAction {
                     id: tab
@@ -57,10 +59,15 @@ Item {
                     readonly property string iconName: DesktopEntries.heuristicLookup(windowData?.appId ?? "")?.icon
                         || AppSearch.guessIcon(windowData?.appId ?? "") || "application-x-executable"
                     objectName: "deckTask-" + modelData
-                    width: root.tabWidth
-                    height: root.unit
-                    imageSource: "image://icon/" + iconName
-                    textElide: Text.ElideMiddle
+                    width: root.compact ? root.unit : implicitWidth
+                    maximumLabelWidth: root.unit * 6
+                    height: root.height
+                    framed: true
+                    imageSource: DeckActions.iconSource(iconName)
+                    glyph: Icons.apps
+                    centerContents: true
+                    padding: root.compact ? 0 : Styling.fontSize(0) * 0.5
+                    textElide: Text.ElideRight
                     label: root.compact ? "" : (windowData?.title || windowData?.appId || "Window")
                     selected: windowData?.is_focused ?? false
                     description: (windowData?.title || windowData?.appId || "Window") + " · Click to focus · Middle-click to close"
